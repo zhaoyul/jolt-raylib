@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Jolt's static-native link goes through $JOLT_CC. raylib itself is baked into
+# the binary, but its X11/OpenGL/ALSA dependencies are ordinary system shared
+# libraries, so append them to every real link invocation.
+set -euo pipefail
+
+REAL_CC="${REAL_CC:-cc}"
+
+# Query calls (-dumpmachine, -print-file-name=…) must print one clean line.
+case "${1:-}" in
+  -dumpmachine|-dumpversion|-dumpmachine=*|-print-file-name=*|-print-prog-name=*|-print-search-dirs|-v)
+    exec "$REAL_CC" "$@"
+    ;;
+esac
+
+case "$(uname -s)" in
+  Linux)
+    extra=(
+      -lpthread -lOpenGL -lGLX -lGLU -lm -lSM -lICE -lX11 -lXext
+      -lrt -ldl -lXrandr -lXi -lXinerama -lXcursor -lasound
+    )
+    ;;
+  Darwin)
+    # Best effort: the tested/published path in this repo is Linux.
+    extra=(-framework Cocoa -framework OpenGL -framework IOKit
+           -framework CoreFoundation -framework CoreVideo -lobjc -lpthread -lm)
+    ;;
+  *)
+    echo "cc-raylib: unsupported OS for static publishing: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+exec "$REAL_CC" "$@" "${extra[@]}"

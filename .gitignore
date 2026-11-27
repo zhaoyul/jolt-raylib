@@ -1,0 +1,15 @@
+# Local build / editor artifacts
+.cpcache/
+.nrepl-port
+.clj-kondo/.cache/
+dist/
+
+# Native artifacts (rebuilt by scripts/build-raylib.sh)
+native/*.so
+native/*.dylib
+native/*.a
+vendor/
+
+# Emacs
+*~
+\#*\#

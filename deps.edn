@@ -1,0 +1,5 @@
+{:paths ["src" "lessons"]
+ :jolt/native [{:name "raylib"
+                :static {:archive "native/libraylib.a"}
+                :linux ["native/libraylib.so"]
+                :darwin ["native/libraylib.dylib"]}]}
