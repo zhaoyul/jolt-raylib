@@ -52,7 +52,7 @@ bash scripts/build-raylib.sh
 | L01 ✅ | 窗口, 帧循环, 背景色, 矩形/圆/文字     | ~defcfn~, ~:string~/~:int~/~:float~/~:uint~, ~bool~ 返回值, Color 打包成 uint        |
 | L02 ✅ | 键盘输入 + ~get-frame-time~ 做匀速移动 | ~is-key-down~ 状态 vs ~is-key-pressed~ 边沿, ~:float~ 返回值, 帧率无关运动, REPL 启停    |
 | L03 ✅ | 文本渲染细节, 碰撞检测, 计分          | ~measure-text~ 居中, ~atom~ / map 状态, 纯函数 ~colliding?~, 把 C 调用包成 Clojure 函数 |
-| L04    | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体                                           |
+| L04 ✅ | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体, ~ffi/with-layout~, 嵌套字段路径              |
 | L05    | 纹理/精灵图                         | raylib 的大结构体返回走 rlgl 标量接口; ~ffi/alloc~/arena                         |
 | L06    | 声音, 简单小游戏收尾                 | 回调, 资源释放; ~jolt build~ 打包已在下面提前跑通                                    |
 
@@ -64,6 +64,7 @@ bash scripts/build-raylib.sh
 - ~Color~ 在 raylib 里是 4 个 ~uint8~. x86-64/aarch64 ABI 下它和 ~uint32~ 一样走一个寄存器, 所以 ~rgba~ 把颜色打包成整数, 绑定签名写 ~:uint~. 这是 raylib-jlt 也在用的技巧.
 - 函数签名尽量和 =raylib.h= 一一对应; 更顺手的 keyword 参数包装放在上层, 不混进 ~defcfn~.
 - ~:float~ 是严格的: C 里声明 ~float~ 的参数必须传 Jolt 的 ~Float~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 而不是 ~60~. ~:double~ 则可以传普通小数.
+- 结构体按值传递用 ~ffi/layout~ 描述形状, 签名写 ~[:by-value [:struct ...]]~; 参数是自己持有的存储指针. descriptor 在宏展开时读取, 所以要写成字面量. 24 字节的 ~Camera2D~ 有一部分走栈, Jolt 自带 Chez 已修好栈参数布局, ~(jolt.ffi/stack-args-correct?)~ 为 ~true~.
 
 ** Emacs 工作流 (推荐)
 
@@ -155,6 +156,40 @@ jolt -m l03-game
 #+end_src
 
 状态仍然是共用骨架里那个 ~atom~ 的 map, 只是多了 ~:score~ / ~:misses~ 和球的速度 ~:vx~ / ~:vy~; REPL 里用 ~(rt/status)~ 看快照.
+
+接到球或漏球后会调用 ~l03-game/random-ball~ 重新生成球的位置和速度, 所以每一球都不同; ~colliding?~ 仍是纯函数.
+
+** 第四课: Camera2D 与滚动世界
+
+#+begin_src bash
+jolt -m l04-camera
+#+end_src
+
+WASD / 方向键在一个 2400x1600 的世界里移动蓝方块, 相机用 ~Camera2D~ 跟随;
+~Q~ / ~E~ 缩小 / 放大, ~R~ 重置. 状态只有 ~:player-x~ / ~:player-y~ / ~:zoom~,
+REPL 里同样用 ~start!~ / ~stop!~ 启停.
+
+这一课的核心是结构体过 FFI 边界:
+
+#+begin_src clojure
+;; descriptor 必须在宏展开时可见, 所以写两遍字面量
+(def camera2d-layout
+  (ffi/layout [:struct [[:offset [:struct [[:x :float] [:y :float]]]]
+                        [:target [:struct [[:x :float] [:y :float]]]]
+                        [:rotation :float]
+                        [:zoom :float]]]))
+
+(ffi/defcfn begin-mode-2d "BeginMode2D"
+  [[:by-value [:struct [[:offset [:struct [[:x :float] [:y :float]]]]
+                        [:target [:struct [[:x :float] [:y :float]]]]
+                        [:rotation :float]
+                        [:zoom :float]]]]] :void)
+#+end_src
+
+- ~ffi/with-layout~ 分配 24 字节并自动释放; ~ffi/write-field~ 用路径写嵌套字段, 例如 ~[:target :x]~, 每个 ~:float~ 都要 ~(float ...)~.
+- ~offset~ 是屏幕像素偏移 (窗口中心), ~target~ 是世界坐标里的玩家; ~zoom~ 只影响世界, HUD 文字在 ~end-mode-2d~ 之后画, 不会被缩放.
+- ~end-mode-2d~ 放在 ~finally~ 里, 绘制异常不会让 raylib 卡在相机模式.
+- ~clamp~ 是纯函数, 可以直接在 REPL 里测边界.
 
 ** 发布可执行文件
 

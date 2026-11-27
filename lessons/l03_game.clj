@@ -39,19 +39,27 @@
        (> (+ ball-y ball-r) paddle-y)
        (< (- ball-y ball-r) (+ paddle-y paddle-h))))
 
+(defn random-ball
+  "Fresh ball values: random start x, direction and speed. Impure on purpose;
+   everything else in this lesson stays pure and REPL-testable."
+  []
+  {:ball-x (+ 60.0 (rand (- window-width 120.0)))
+   :ball-y (+ ball-r 20.0)
+   :vx (* (if (< (rand) 0.5) -1.0 1.0)
+          (+ 110.0 (rand 90.0)))
+   :vy (+ 110.0 (rand 70.0))})
+
 (defn fresh-ball
-  "Restart the ball at the top, optionally with a new horizontal direction."
+  "Restart the ball at the top with a randomized position and velocity."
   [s]
-  (assoc s :ball-x (/ window-width 2.0)
-         :ball-y (+ ball-r 20.0)
-         :vx (if (neg? (:vx s)) -150.0 150.0)))
+  (merge s (random-ball)))
 
 (defn update-state!
   "One step: R resets the round; otherwise move the player and ball by dt,
    then resolve walls / catch / miss."
   [s dt]
   (if (rl/is-key-pressed rl/KEY-R)
-    initial-state
+    (merge initial-state (random-ball))
     (let [dir (cond (rl/is-key-down rl/KEY-LEFT) -1
                     (rl/is-key-down rl/KEY-RIGHT) 1
                     :else 0)
@@ -97,7 +105,11 @@
 
 (runtime/deflesson :l03
   {:title "Jolt + raylib - lesson 3"
-   :initial-state initial-state
+   :initial-state (merge initial-state (random-ball))
    :update update-state!
    :draw draw!
    :footer "LEFT/RIGHT: move    R: reset"})
+
+(comment
+  (lesson.runtime/start! :l03)
+  (lesson.runtime/stop!))

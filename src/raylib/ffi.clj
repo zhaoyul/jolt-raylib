@@ -44,6 +44,12 @@
 (def KEY-DOWN 264)
 (def KEY-SPACE 32)
 (def KEY-R 82)
+(def KEY-A 65)
+(def KEY-D 68)
+(def KEY-W 87)
+(def KEY-S 83)
+(def KEY-Q 81)
+(def KEY-E 69)
 
 ;; ---------------------------------------------------------------------------
 ;; Drawing (rshapes, rtext)
@@ -55,6 +61,41 @@
 (ffi/defcfn draw-text "DrawText" [:string :int :int :int :uint] :void)
 ;; Width in pixels of `text` at `font-size`; used for centering labels.
 (ffi/defcfn measure-text "MeasureText" [:string :int] :int)
+
+;; ---------------------------------------------------------------------------
+;; Camera2D (rcamera) - structs by value
+;;
+;; raylib.h:
+;;   typedef struct Vector2 { float x; float y; } Vector2;
+;;   typedef struct Camera2D {
+;;     Vector2 offset;     // displacement from target, in screen pixels
+;;     Vector2 target;     // world point the camera looks at
+;;     float rotation;     // degrees
+;;     float zoom;         // 1.0 = normal
+;;   } Camera2D;           // 24 bytes
+;;
+;; Jolt reads layout descriptors at macro-expansion time, so the same literal
+;; appears in `ffi/layout` and in the by-value signature below. An argument of
+;; type [:by-value ...] is a pointer to storage we own.
+;; ---------------------------------------------------------------------------
+
+(def camera2d-layout
+  (ffi/layout [:struct [[:offset [:struct [[:x :float] [:y :float]]]]
+                        [:target [:struct [[:x :float] [:y :float]]]]
+                        [:rotation :float]
+                        [:zoom :float]]]))
+
+;; BeginMode2D takes Camera2D by value (24 bytes, so part of it travels on the
+;; stack). Jolt's bundled Chez places those arguments correctly:
+;; (ffi/stack-args-correct?) => true on this build.
+(ffi/defcfn begin-mode-2d "BeginMode2D"
+  [[:by-value [:struct [[:offset [:struct [[:x :float] [:y :float]]]]
+                        [:target [:struct [[:x :float] [:y :float]]]]
+                        [:rotation :float]
+                        [:zoom :float]]]]] :void)
+(ffi/defcfn end-mode-2d "EndMode2D" [] :void)
+;; Grid lines are drawn in world space; spacing is a C float.
+(ffi/defcfn draw-grid "DrawGrid" [:int :float] :void)
 
 ;; ---------------------------------------------------------------------------
 ;; Colors
