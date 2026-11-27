@@ -53,6 +53,8 @@
 (ffi/defcfn draw-rectangle "DrawRectangle" [:int :int :int :int :uint] :void)
 (ffi/defcfn draw-circle "DrawCircle" [:int :int :float :uint] :void)
 (ffi/defcfn draw-text "DrawText" [:string :int :int :int :uint] :void)
+;; Width in pixels of `text` at `font-size`; used for centering labels.
+(ffi/defcfn measure-text "MeasureText" [:string :int] :int)
 
 ;; ---------------------------------------------------------------------------
 ;; Colors
