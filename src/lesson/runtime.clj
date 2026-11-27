@@ -8,6 +8,10 @@
   The loop re-reads the spec from the registry on *every* frame, so reloading
   a lesson file in CIDER / the REPL changes a running lesson in place.
 
+  A spec may carry `:setup` / `:teardown`: they run after the window exists and
+  just before it closes, so GPU resources (textures) have a context and are
+  released on `stop!` as well as on ESC / the close button.
+
     (require '[lesson.runtime :as rt] 'l02-input)
     (rt/start! :l02)      ; or (l02-input/start!)
     (rt/status)           ; {:lesson :l02 :running true :state {...}}
@@ -38,7 +42,9 @@
    :initial-state nil
    :update (fn [state _] state)
    :draw (fn [_] nil)
-   :footer nil})
+   :footer nil
+   :setup (fn [] ::no-resource)
+   :teardown (fn [_] nil)})
 
 (defn spec
   "The current, defaults-filled spec for `id`."
@@ -90,8 +96,9 @@
   (when-not (contains? @specs id)
     (throw (ex-info "Unknown lesson id" {:id id :known (keys @specs)})))
   (when (compare-and-set! running? false true)
-    (let [{:keys [title width height fps]} (spec id)
-          opened? (atom false)]
+    (let [{:keys [title width height fps setup teardown]} (spec id)
+          opened? (atom false)
+          resource (atom ::no-resource)]
       (reset! current-id id)
       (reset! state (:initial-state (spec id)))
       (let [t (future
@@ -99,10 +106,14 @@
                   (rl/init-window width height title)
                   (reset! opened? true)
                   (rl/set-target-fps fps)
+                  ;; GPU resources need a live window; release them before it closes.
+                  (reset! resource (setup))
                   ;; ESC / close button ends the loop too, not just stop!.
                   (while (and @running? (not (rl/window-should-close)))
                     (frame! (spec id)))
                   (finally
+                    (when-not (= ::no-resource @resource)
+                      (try (teardown @resource) (catch Throwable _ nil)))
                     (when @opened?
                       (try (rl/close-window) (catch Throwable _ nil)))
                     (reset! running? false))))]

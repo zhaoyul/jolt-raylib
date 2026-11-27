@@ -49,12 +49,12 @@ bash scripts/build-raylib.sh
 
 | Lesson | Content                           | Jolt/FFI point                                                               |
 |--------+-----------------------------------+------------------------------------------------------------------------------|
-| L01 ✅ | 窗口, 帧循环, 背景色, 矩形/圆/文字     | ~defcfn~, ~:string~/~:int~/~:float~/~:uint~, ~bool~ 返回值, Color 打包成 uint        |
+| L01 ✅ | 窗口, 帧循环, 背景色, 矩形/圆/文字     | ~defcfn~, ~:string~ / ~:int~ / ~:float~ / ~:uint~, ~bool~ 返回值, Color 打包成 uint        |
 | L02 ✅ | 键盘输入 + ~get-frame-time~ 做匀速移动 | ~is-key-down~ 状态 vs ~is-key-pressed~ 边沿, ~:float~ 返回值, 帧率无关运动, REPL 启停    |
 | L03 ✅ | 文本渲染细节, 碰撞检测, 计分          | ~measure-text~ 居中, ~atom~ / map 状态, 纯函数 ~colliding?~, 把 C 调用包成 Clojure 函数 |
 | L04 ✅ | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体, ~ffi/with-layout~, 嵌套字段路径              |
-| L05    | 纹理/精灵图                         | raylib 的大结构体返回走 rlgl 标量接口; ~ffi/alloc~/arena                         |
-| L06    | 声音, 简单小游戏收尾                 | 回调, 资源释放; ~jolt build~ 打包已在下面提前跑通                                    |
+| L05 ✅ | 纹理/精灵图, 帧动画                   | 大结构体返回走 rlgl 标量接口, ~ffi/alloc~ /arena, 多个 ~[:by-value ...]~ 参数           |
+| L06 ✅ | 声音, 简单小游戏收尾                 | 结构体返回值, ~ffi/callback~ 音频回调, ~:collect-safe~, 资源释放                     |
 
 每完成一课, 就在 =lessons/= 加一个文件: 用 ~runtime/deflesson~ 注册一个 spec, 只写这一课的状态, 更新和绘制; 然后在这个表里打勾. 共用骨架见下文中的 "共用运行骨架".
 
@@ -65,6 +65,7 @@ bash scripts/build-raylib.sh
 - 函数签名尽量和 =raylib.h= 一一对应; 更顺手的 keyword 参数包装放在上层, 不混进 ~defcfn~.
 - ~:float~ 是严格的: C 里声明 ~float~ 的参数必须传 Jolt 的 ~Float~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 而不是 ~60~. ~:double~ 则可以传普通小数.
 - 结构体按值传递用 ~ffi/layout~ 描述形状, 签名写 ~[:by-value [:struct ...]]~; 参数是自己持有的存储指针. descriptor 在宏展开时读取, 所以要写成字面量. 24 字节的 ~Camera2D~ 有一部分走栈, Jolt 自带 Chez 已修好栈参数布局, ~(jolt.ffi/stack-args-correct?)~ 为 ~true~.
+- 结构体*返回值*也用 ~[:by-value ...]~ 写返回类型; Jolt 会多要一个目标指针作为第一个参数, 由调用方分配和释放. C 回调用 ~ffi/foreign-callable~ 或 ~ffi/callback~; 如果 C 在自己起的线程上调用 (例如音频线程), 必须加 ~:collect-safe~.
 
 ** Emacs 工作流 (推荐)
 
@@ -114,6 +115,8 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 #+end_src
 
 默认值: ~:width~ 800, ~:height~ 450, ~:fps~ 60, ~:background rl/RAYWHITE~, ~:update~ 恒等, ~:draw~ 空. ~:footer~ 会用 ~MeasureText~ 自动居中.
+
+需要 GPU 资源时用可选的 ~:setup~ / ~:teardown~ 钩子: ~setup~ 在窗口创建后调用, ~teardown~ 在关窗前调用, 所以纹理有上下文, ~stop!~ / ESC 都会释放. 钩子只在启动时取一次; spec 的 ~:update~ / ~:draw~ 仍然每帧重读.
 
 ~deflesson~ 在三课里都生成同样的入口:
 
@@ -190,6 +193,44 @@ REPL 里同样用 ~start!~ / ~stop!~ 启停.
 - ~offset~ 是屏幕像素偏移 (窗口中心), ~target~ 是世界坐标里的玩家; ~zoom~ 只影响世界, HUD 文字在 ~end-mode-2d~ 之后画, 不会被缩放.
 - ~end-mode-2d~ 放在 ~finally~ 里, 绘制异常不会让 raylib 卡在相机模式.
 - ~clamp~ 是纯函数, 可以直接在 REPL 里测边界.
+
+** 第五课: 纹理与精灵图
+
+#+begin_src bash
+jolt -m l05-sprites
+#+end_src
+
+一只用代码画出来的小生物左右走动, 4 帧动画存在同一张 128x32 的 RGBA 纹理里,
+不需要图片文件. ~pixel-rgba~ / ~sprite-bytes~ 都是纯函数, 可以直接在 REPL 里查像素.
+
+关键点是避开 20 字节的 ~Texture2D~ 结构体返回值:
+
+#+begin_src clojure
+(ffi/defcfn rl-load-texture "rlLoadTexture" [:pointer :int :int :int :int] :uint)
+(ffi/defcfn rl-unload-texture "rlUnloadTexture" [:uint] :void)
+#+end_src
+
+- 用 ~with-open~ + ~ffi/confined-arena~ 分配暂存像素缓冲, ~ffi/write-array~ 写入 RGBA 字节; ~rlLoadTexture~ 把字节拷进 VRAM 后 arena 就释放.
+- 画的时候自己用 ~ffi/with-layout~ 造 ~Texture2D~ / ~Rectangle~ / ~Vector2~, ~draw-texture-rec~ 一次传三个 ~[:by-value ...]~ 结构体; ~:id~ 来自标量返回值.
+- ~:setup~ 上传纹理, ~:teardown~ 用标量 ~rl-unload-texture~ 释放; 关窗前一定执行, ~start!~ / ~stop!~ 反复调用也不会泄漏.
+- ~PIXELFORMAT-R8G8B8A8 = 7~ 来自 =rlgl.h=; 每个 C ~float~ 字段仍然要 ~(float ...)~.
+
+** 第六课: 声音与收尾小游戏
+
+#+begin_src bash
+jolt -m l06-sound
+#+end_src
+
+接住掉落的宝石, 接到 / 漏掉各播一个用代码生成的短音; 背景音乐是 Clojure
+回调在 raylib 的音频线程上填的 PCM. 这是前五课的汇总: 帧循环, 输入, 碰撞计分,
+纯函数, FFI 结构体, 资源释放.
+
+两个新形状:
+
+- *结构体返回值*: ~LoadSoundFromWave~ / ~LoadAudioStream~ 返回 32 字节结构体. Jolt 把目标指针当作第一个参数, 调用方自己分配并持有这块存储: ~(ffi/alloc rl/sound-layout)~ 然后 ~(rl/load-sound-from-wave sound wave)~.
+- *C 回调进 Jolt*: ~SetAudioStreamCallback~ 收函数指针; 用 ~ffi/callback~ 在 ~shared-arena~ 上创建, 并加 ~:collect-safe~ (raylib 在它自己起的音频线程上调用, 不是 Jolt 线程). 回调签名 ~[:pointer :uint] :void~, 用 ~ffi/write-array~ 写交错的 float 立体声.
+
+短音生成走 ~Wave~ -> ~LoadSoundFromWave~: 内存里造 16-bit mono PCM, 用 arena 管暂存字节, 加载后把 ~Sound~ 拷到持久存储. ~:setup~ 初始化音频设备并开流, ~:teardown~ 先 ~StopAudioStream~ 再释放回调 arena, 卸载声音 / 流, 最后 ~CloseAudioDevice~. ~step~ / ~colliding?~ / ~spawn-gem~ 是纯函数, 可以直接在 REPL 里测.
 
 ** 发布可执行文件
 

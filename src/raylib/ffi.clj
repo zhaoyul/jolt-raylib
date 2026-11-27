@@ -98,6 +98,100 @@
 (ffi/defcfn draw-grid "DrawGrid" [:int :float] :void)
 
 ;; ---------------------------------------------------------------------------
+;; Textures (rtextures + rlgl)
+;;
+;; raylib.h:
+;;   typedef struct Texture { unsigned int id; int width; int height;
+;;                            int mipmaps; int format; } Texture2D;   ; 20 bytes
+;;
+;; LoadTextureFromImage returns that struct by value. We avoid a 20-byte
+;; aggregate return by uploading pixels with rlgl's scalar rlLoadTexture and
+;; building the descriptor ourselves. DrawTextureRec does take three structs
+;; by value (texture, source rectangle, position), which Jolt handles.
+;; ---------------------------------------------------------------------------
+
+(def texture-layout
+  (ffi/layout [:struct [[:id :uint] [:width :int] [:height :int]
+                        [:mipmaps :int] [:format :int]]]))
+(def vector2-layout
+  (ffi/layout [:struct [[:x :float] [:y :float]]]))
+(def rectangle-layout
+  (ffi/layout [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]))
+
+;; rlgl.h: RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 = 7 (32 bpp, RGBA bytes).
+(def PIXELFORMAT-R8G8B8A8 7)
+
+;; Pointer to RGBA bytes, width, height, pixel format, mipmap count -> GL id.
+(ffi/defcfn rl-load-texture "rlLoadTexture" [:pointer :int :int :int :int] :uint)
+;; UnloadTexture(id) is just rlUnloadTexture(id) in raylib 6.0, so use the scalar.
+(ffi/defcfn rl-unload-texture "rlUnloadTexture" [:uint] :void)
+
+(ffi/defcfn draw-texture-rec "DrawTextureRec"
+  [[:by-value [:struct [[:id :uint] [:width :int] [:height :int]
+                        [:mipmaps :int] [:format :int]]]]
+   [:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   :uint] :void)
+
+;; ---------------------------------------------------------------------------
+;; Audio (raudio)
+;;
+;; Wave is 24 bytes, Sound and AudioStream are 32 bytes. LoadSoundFromWave and
+;; LoadAudioStream return structs by value: Jolt writes the result into a
+;; destination pointer we supply as the first Jolt argument. AudioCallback is
+;; `void (*)(void *buffer, unsigned int frames)`, bound as a :pointer and set
+;; to a :collect-safe ffi/callback from the lesson (raylib calls it on the
+;; audio thread).
+;; ---------------------------------------------------------------------------
+
+(def wave-layout
+  (ffi/layout [:struct [[:frame-count :uint] [:sample-rate :uint]
+                        [:sample-size :uint] [:channels :uint] [:data :pointer]]]))
+(def sound-layout
+  (ffi/layout [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+                        [:frame-count :uint]]]))
+(def audio-stream-layout
+  (ffi/layout [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]))
+
+(ffi/defcfn init-audio-device "InitAudioDevice" [] :void)
+(ffi/defcfn close-audio-device "CloseAudioDevice" [] :void)
+(ffi/defcfn is-audio-device-ready "IsAudioDeviceReady" [] :bool)
+
+(ffi/defcfn load-sound-from-wave "LoadSoundFromWave"
+  [[:by-value [:struct [[:frame-count :uint] [:sample-rate :uint]
+                        [:sample-size :uint] [:channels :uint] [:data :pointer]]]]]
+  [:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                       [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+                       [:frame-count :uint]]]])
+(ffi/defcfn play-sound "PlaySound"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+                        [:frame-count :uint]]]]] :void)
+(ffi/defcfn unload-sound "UnloadSound"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+                        [:frame-count :uint]]]]] :void)
+
+(ffi/defcfn load-audio-stream "LoadAudioStream" [:uint :uint :uint]
+  [:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                       [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]])
+(ffi/defcfn set-audio-stream-callback "SetAudioStreamCallback"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]]
+   :pointer] :void)
+(ffi/defcfn play-audio-stream "PlayAudioStream"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]]] :void)
+(ffi/defcfn stop-audio-stream "StopAudioStream"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]]] :void)
+(ffi/defcfn unload-audio-stream "UnloadAudioStream"
+  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
+                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]]] :void)
+
+;; ---------------------------------------------------------------------------
 ;; Colors
 ;;
 ;; raylib's Color is {u8 r, u8 g, u8 b, u8 a}: 4 bytes in one register.
