@@ -130,3 +130,8 @@
    :footer "LEFT/RIGHT: walk   R: reset"
    :setup setup!
    :teardown teardown!})
+
+(comment
+  (start!)
+  (stop!)
+  )

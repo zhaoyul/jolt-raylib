@@ -37,3 +37,8 @@
    :update update-state!
    :draw draw!
    :footer "LEFT/RIGHT: hold to move   R: reset once"})
+
+(comment
+  (start!)
+  (stop!)
+  )
