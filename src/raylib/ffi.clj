@@ -50,6 +50,29 @@
 (def KEY-S 83)
 (def KEY-Q 81)
 (def KEY-E 69)
+(def KEY-ENTER 257)
+(def KEY-P 80)
+(def KEY-C 67)
+(def KEY-F 70)
+(def KEY-SPACE-KEY KEY-SPACE)
+
+;; Mouse buttons and wheel, used by the drawing and editor-style lessons.
+(def MOUSE-LEFT 0)
+(def MOUSE-RIGHT 1)
+(ffi/defcfn is-mouse-button-down "IsMouseButtonDown" [:int] :bool)
+(ffi/defcfn is-mouse-button-pressed "IsMouseButtonPressed" [:int] :bool)
+(ffi/defcfn is-mouse-button-released "IsMouseButtonReleased" [:int] :bool)
+(ffi/defcfn get-mouse-position "GetMousePosition"
+  [] [:by-value [:struct [[:x :float] [:y :float]]]])
+(ffi/defcfn get-mouse-wheel-move "GetMouseWheelMove" [] :float)
+
+;; Window state: the fullscreen / resize / title topics.
+(ffi/defcfn toggle-fullscreen "ToggleFullscreen" [] :void)
+(ffi/defcfn set-window-size "SetWindowSize" [:int :int] :void)
+(ffi/defcfn set-window-title "SetWindowTitle" [:string] :void)
+(ffi/defcfn get-fps "GetFPS" [] :int)
+;; Save the current framebuffer as a PNG (no window required after drawing).
+(ffi/defcfn take-screenshot "TakeScreenshot" [:string] :void)
 
 ;; ---------------------------------------------------------------------------
 ;; Drawing (rshapes, rtext)
@@ -61,6 +84,30 @@
 (ffi/defcfn draw-text "DrawText" [:string :int :int :int :uint] :void)
 ;; Width in pixels of `text` at `font-size`; used for centering labels.
 (ffi/defcfn measure-text "MeasureText" [:string :int] :int)
+
+;; More 2D primitives: lines for grids, outlines for selection boxes, and
+;; polygons/triangles for the tanks and bird.
+(ffi/defcfn draw-line "DrawLine" [:int :int :int :int :uint] :void)
+(ffi/defcfn draw-line-ex "DrawLineEx"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   :float :uint] :void)
+(ffi/defcfn draw-rectangle-lines "DrawRectangleLines" [:int :int :int :int :uint] :void)
+(ffi/defcfn draw-circle-lines "DrawCircleLines" [:int :int :float :uint] :void)
+(ffi/defcfn draw-triangle "DrawTriangle"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   :uint] :void)
+(ffi/defcfn draw-poly "DrawPoly"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   :int :float :float :uint] :void)
+
+;; Axis-aligned collision at the C boundary, useful for bullets / pickups.
+(ffi/defcfn check-collision-recs "CheckCollisionRecs"
+  [[:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]]
+  :bool)
 
 ;; ---------------------------------------------------------------------------
 ;; Camera2D (rcamera) - structs by value
@@ -132,6 +179,11 @@
    [:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
    [:by-value [:struct [[:x :float] [:y :float]]]]
    :uint] :void)
+;; Whole texture at integer screen coordinates, no source rectangle.
+(ffi/defcfn draw-texture "DrawTexture"
+  [[:by-value [:struct [[:id :uint] [:width :int] [:height :int]
+                        [:mipmaps :int] [:format :int]]]]
+   :int :int :uint] :void)
 
 ;; ---------------------------------------------------------------------------
 ;; Audio (raudio)
@@ -220,4 +272,5 @@
 (def YELLOW   (rgba 253 249 0 255))
 (def ORANGE   (rgba 255 161 0 255))
 (def MAGENTA  (rgba 255 0 255 255))
+(def CYAN     (rgba 0 255 255 255))
 (def BLANK    (rgba 0 0 0 0))
