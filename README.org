@@ -27,9 +27,12 @@ jolt -m l01-window
 #+begin_example
 jolt-raylib/
 ├── deps.edn               # :paths + :jolt/native (动态库 + 静态归档)
-├── src/raylib/ffi.clj     # 手写的精简 FFI 绑定层 (随课程扩充)
+├── src/raylib/ffi.clj     # 手写的 FFI 绑定层 (随课程扩充)
 ├── src/lesson/runtime.clj # 所有课共用的 nREPL 骨架: 窗口/线程/帧循环/状态
+├── src/lesson/gfx.clj     # 共用的网格/画线/文字绘图助手
+├── src/lesson/sfx.clj     # 共用的程序化音效 + 音频资源生命周期
 ├── lessons/               # 每课只写差异: state / update / draw + deflesson
+├── test/                  # clojure.test 单元测试 + 一条命令的 runner
 ├── native/libraylib.so    # jolt run / nREPL 动态加载
 ├── native/libraylib.a     # jolt build 静态链进可执行文件
 ├── dist/jolt-raylib       # 发布产物 (构建生成)
@@ -54,7 +57,12 @@ bash scripts/build-raylib.sh
 | L03 ✅ | 文本渲染细节, 碰撞检测, 计分          | ~measure-text~ 居中, ~atom~ / map 状态, 纯函数 ~colliding?~, 把 C 调用包成 Clojure 函数 |
 | L04 ✅ | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体, ~ffi/with-layout~, 嵌套字段路径              |
 | L05 ✅ | 纹理/精灵图, 帧动画                   | 大结构体返回走 rlgl 标量接口, ~ffi/alloc~ /arena, 多个 ~[:by-value ...]~ 参数           |
-| L06 ✅ | 声音, 简单小游戏收尾                 | 结构体返回值, ~ffi/callback~ 音频回调, ~:collect-safe~, 资源释放                     |
+| L06 ✅ | 声音 + 接宝石小游戏                  | 结构体返回值, ~ffi/callback~ 音频回调, ~:collect-safe~, 资源释放                     |
+| L07 ✅ | 鼠标画板: 输入, 窗口状态, 线条         | ~GetMousePosition~ 结构体返回, ~DrawLineEx~, ~:float~ 笔刷, 全屏 / 截图                 |
+| L08 ✅ | 贪吃蛇                              | 纯网格状态机, 可注入 rng, 食物/撞墙/成长全部可单测                                  |
+| L09 ✅ | 俄罗斯方块                           | 7-bag 随机, 旋转与踢墙, 消行计分, 硬降                                               |
+| L10 ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ 画鸟                                            |
+| L11 ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态                                              |
 
 每完成一课, 就在 =lessons/= 加一个文件: 用 ~runtime/deflesson~ 注册一个 spec, 只写这一课的状态, 更新和绘制; 然后在这个表里打勾. 共用骨架见下文中的 "共用运行骨架".
 
@@ -65,7 +73,8 @@ bash scripts/build-raylib.sh
 - 函数签名尽量和 =raylib.h= 一一对应; 更顺手的 keyword 参数包装放在上层, 不混进 ~defcfn~.
 - ~:float~ 是严格的: C 里声明 ~float~ 的参数必须传 Jolt 的 ~Float~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 而不是 ~60~. ~:double~ 则可以传普通小数.
 - 结构体按值传递用 ~ffi/layout~ 描述形状, 签名写 ~[:by-value [:struct ...]]~; 参数是自己持有的存储指针. descriptor 在宏展开时读取, 所以要写成字面量. 24 字节的 ~Camera2D~ 有一部分走栈, Jolt 自带 Chez 已修好栈参数布局, ~(jolt.ffi/stack-args-correct?)~ 为 ~true~.
-- 结构体*返回值*也用 ~[:by-value ...]~ 写返回类型; Jolt 会多要一个目标指针作为第一个参数, 由调用方分配和释放. C 回调用 ~ffi/foreign-callable~ 或 ~ffi/callback~; 如果 C 在自己起的线程上调用 (例如音频线程), 必须加 ~:collect-safe~.
+- 结构体 *返回值* 也用 ~[:by-value ...]~ 写返回类型; Jolt 会多要一个目标指针作为第一个参数, 由调用方分配和释放. 即使 C 函数没有参数也要传这个指针, 例如 ~(ffi/with-layout [p rl/vector2-layout] (rl/get-mouse-position p) ...)~. C 回调用 ~ffi/foreign-callable~ 或 ~ffi/callback~; 如果 C 在自己起的线程上调用 (例如音频线程), 必须加 ~:collect-safe~.
+- ~ffi/with-layout~ 只接受一对 ~[pointer layout]~ 绑定; 要多个结构体就嵌套写, 不要写成 Clojure ~let~ 那样的多绑定向量.
 
 ** Emacs 工作流 (推荐)
 
@@ -132,7 +141,7 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 
 *实时改代码*: 帧循环每帧重新读一次 spec, 所以 ~C-c C-k~ 重载课程文件后, 新的 ~update!~ / ~draw!~ 立刻生效, 不用关窗重启; REPL 里对应 ~(require 'l02-input :reload)~.
 
-骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换.
+骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里的异常会记进 ~(rt/status)~ 的 ~:error~ 字段并打印到控制台, 这样 ~stop!~ 不再悄悄吞掉绘制错误.
 
 ** 第三课: 接球, 碰撞与计分
 
@@ -231,6 +240,102 @@ jolt -m l06-sound
 - *C 回调进 Jolt*: ~SetAudioStreamCallback~ 收函数指针; 用 ~ffi/callback~ 在 ~shared-arena~ 上创建, 并加 ~:collect-safe~ (raylib 在它自己起的音频线程上调用, 不是 Jolt 线程). 回调签名 ~[:pointer :uint] :void~, 用 ~ffi/write-array~ 写交错的 float 立体声.
 
 短音生成走 ~Wave~ -> ~LoadSoundFromWave~: 内存里造 16-bit mono PCM, 用 arena 管暂存字节, 加载后把 ~Sound~ 拷到持久存储. ~:setup~ 初始化音频设备并开流, ~:teardown~ 先 ~StopAudioStream~ 再释放回调 arena, 卸载声音 / 流, 最后 ~CloseAudioDevice~. ~step~ / ~colliding?~ / ~spawn-gem~ 是纯函数, 可以直接在 REPL 里测.
+
+** 第七课: 鼠标画板与窗口状态
+
+#+begin_src bash
+jolt -m l07-paint
+#+end_src
+
+按住左键画线, 滚轮改笔刷粗细, 数字键 1..6 换颜色, ~C~ 清空, ~F~ 全屏切换, ~S~ 把当前帧存成 =paint.png=. 这一课把 raylib 的输入面从键盘扩到鼠标和窗口:
+
+- ~GetMousePosition~ 返回 ~Vector2~ 结构体, 目标指针仍是第一个 Jolt 参数; ~lesson.gfx/mouse-pos~ 把它包成普通 map.
+- ~IsMouseButtonDown~ / ~IsMouseButtonPressed~ / ~GetMouseWheelMove~ 补齐鼠标状态, ~DrawLineEx~ 的 ~:float~ thickness 用笔刷大小.
+- ~ToggleFullscreen~ / ~SetWindowSize~ / ~SetWindowTitle~ / ~GetFPS~ / ~TakeScreenshot~ 演示窗口级 API.
+- ~append-stroke~ 是纯函数, 画板状态只是线段向量, 可以整段清空或回放.
+
+** 第八课: 贪吃蛇
+
+#+begin_src bash
+jolt -m l08-snake
+#+end_src
+
+方向键 / WASD 转向, ~R~ 重开. 网格状态全是纯函数:
+
+#+begin_src clojure
+(require 'l08-snake)
+(l08-snake/step-world (assoc l08-snake/initial-state :next-dir [0 1]) [])
+(l08-snake/place-food [[0 0]] [0.5 0.5])   ; => [10 7]
+#+end_src
+
+~step-world~ 接收显式的随机数序列, 所以吃到食物, 体重增长, 撞墙死亡都能在 REPL 里确定性复现. 骨架的 ~:update~ 只负责把键盘变成方向, 累积 ~dt~ 到固定步长后调用它, 再按 ~:event~ 播 ~lesson.sfx~ 里的音效.
+
+** 第九课: 俄罗斯方块
+
+#+begin_src bash
+jolt -m l09-tetris
+#+end_src
+
+左右移动, 上旋转 (带踢墙), 下软降, 空格硬降, ~R~ 重开. 核心规则不碰 FFI:
+
+#+begin_src clojure
+(require 'l09-tetris)
+(l09-tetris/rotations :T)                  ; 4 个朝向
+(l09-tetris/clear-lines (vec (concat (vec (repeat 10 1)) (repeat 190 0))))
+(l09-tetris/hard-drop (l09-tetris/fresh-game [0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9])
+                      [0.5 0.5 0.5 0.5 0.5 0.5])
+#+end_src
+
+~shuffle-with~ 用可注入随机数实现 7-bag, ~rotate-cells~ 把格子归一化, ~fits?~ / ~place~ / ~clear-lines~ / ~lock-piece~ 分层组合. ~piece-cells~ 和 ~fits?~ 也让 "旋转 + 踢墙" 变成可以穷举测试的规则, 不需要开窗口.
+
+** 第十课: Flappy Bird
+
+#+begin_src bash
+jolt -m l10-flappy
+#+end_src
+
+空格 / 上 / ~W~ / 鼠标左键扑翼, ~R~ 重开. ~step-world~ 是完整的物理帧: 重力加速, 扑翼给向上的速度, 管道移动 / 生成 / 计分, 地面与管道碰撞. ~gap-frac~ 作为显式参数传入, 单测可以固定管道空隙.
+
+#+begin_src clojure
+(require 'l10-flappy)
+(l10-flappy/step-world l10-flappy/initial-state 0.016 true 0.5)
+(l10-flappy/pipe-hit? 100 {:x 100 :gap 180})
+#+end_src
+
+画鸟用 ~DrawPoly~: 传一个 ~Vector2~ 中心 + 边数 + 半径 + 旋转角, 又一个 ~[:by-value ...]~ 结构体参数.
+
+** 第十一课: 坦克大战
+
+#+begin_src bash
+jolt -m l11-tanks
+#+end_src
+
+~WASD~ / 方向键开车, 空格 / 鼠标左键开火, ~R~ 重开. 这是前面所有概念的汇总:
+
+- ~walls~ 是可破坏的格子集合, ~wall-at?~ 把世界坐标映射到格子, ~move-tank~ 逐轴移动所以能贴墙滑行.
+- ~fire~ / ~advance-bullets~ / ~hit-tank?~ 是纯函数; 子弹打墙会移除墙, 打敌人得分, 打玩家扣命.
+- ~enemy-step~ 是沿主轴追击的简单 AI, 带开火冷却; ~step-world~ 汇总出 ~:won~ / ~:lost~ 状态.
+- ~gfx/draw-arrow!~ 用 ~DrawLine~ + ~DrawTriangle~ 画炮管, 复习 ~Vector2~ 按值传递.
+
+** 单元测试与调试
+
+#+begin_src bash
+jolt -M:test
+# -> Ran 18 tests containing 119 assertions. 0 failures, 0 errors.
+clj-kondo --lint src lessons test
+# -> errors: 0, warnings: 0
+#+end_src
+
+=test/= 里的 ~clojure.test~ 覆盖:
+
+- ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
+- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 是非阻塞快照.
+- ~lesson.helpers-test~: ~cell-rect~ 纯函数, 音频波形长度/范围/确定性.
+- ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负.
+
+~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
+
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l11)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转.
 
 ** 发布可执行文件
 
