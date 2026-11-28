@@ -143,5 +143,5 @@
 (comment
   (start!)
   (stop!)
-  (reset! bird-model )
+  (reset! bird-model :bird-ball)
   )
