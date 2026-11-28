@@ -3,6 +3,8 @@
 .nrepl-port
 .clj-kondo/.cache/
 dist/
+# org export of README.org
+README.html
 
 # Native artifacts (rebuilt by scripts/build-raylib.sh)
 native/*.so
