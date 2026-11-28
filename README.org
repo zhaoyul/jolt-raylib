@@ -2,8 +2,10 @@
 
 用 *Jolt* (跑在 Chez Scheme 上的原生 Clojure) 通过 ~jolt.ffi~ 直接调用 *raylib 6.0* 的 C ABI, 没有 JVM, 没有 JNI, 没有 C shim. 目标是边写边学会两件事:
 
-1. raylib 的游戏循环, 绘图, 输入, 相机, 纹理, 声音;
+1. raylib 的游戏循环, 绘图, 输入, 相机, 纹理, 模型, 着色器, 声音;
 2. Jolt 侧 FFI 的形状: ~defcfn~, 类型映射, 结构体如何过边界, 内存由谁释放.
+
+课程分成两段: L01-L12 是十二节小课/小游戏; L13-L20 是八个 *模块化 showcase*, 每课九个可切换场景, 合计 72 个场景. =src/raylib/ffi.clj= 现在有 204 个手写 ~defcfn~ / 314 个公开变量; =src/lesson/demos.clj= 收录了 vendored raylib 6.0 全部 217 个官方示例的索引, 用 ~lesson.catalog/report!~ 可以看到课程覆盖了其中 68 个具体示例、覆盖全部 8 个类别.
 
 ** 运行条件
 
@@ -20,27 +22,35 @@ cd /home/kevin/sandbox/jolt-raylib
 jolt -m l01-window
 #+end_src
 
-会弹出一个 800x450 的窗口, 画矩形, 圆和文字; 按 ESC 或点关闭按钮退出.
+会弹出一个 800x450 的窗口, 画矩形, 圆和文字; 按 ESC 或点关闭按钮退出. L13-L20 也一样: ~jolt -m l13-input~ / ~jolt -m l17-shapes~ 可直接跑, 更推荐在 nREPL 里 ~start!~ 后用 ~1~..~9~ 切场景 (见 "showcase: 在 REPL 里选场景、改参数").
 
 ** 目录结构
 
 #+begin_example
 jolt-raylib/
 ├── deps.edn               # :paths + :jolt/native (动态库 + 静态归档)
-├── src/raylib/ffi.clj     # 手写的 FFI 绑定层 (随课程扩充)
+├── src/raylib/ffi.clj     # 手写的 FFI 绑定层 (204 defcfn, 随课程扩充)
 ├── src/lesson/runtime.clj # 所有课共用的 nREPL 骨架: 窗口/线程/帧循环/状态
 ├── src/lesson/gfx.clj     # 共用的网格/画线/三角形/旋转矩形助手
 ├── src/lesson/models.clj  # 可替换的鸟/坦克模型 + 注册表 (纯数据 ctx -> 绘图)
 ├── src/lesson/sfx.clj     # 共用的程序化音效 + 音频资源生命周期
-├── lessons/               # 每课只写差异: state / update / draw + deflesson
+├── src/lesson/showcase.clj# 场景注册表 + defshowcase + REPL 选场助手
+├── src/lesson/demos.clj   # 217 个上游示例的纯数据索引 (脚本生成)
+├── src/lesson/catalog.clj # 把 showcase 的 :source 与示例索引做 coverage join
+├── src/lesson/draw.clj    # Vector2/3, Rectangle, Camera3D, Texture2D 按值传参助手
+├── src/lesson/math.clj    # 纯函数: 缓动/颜色/向量/噪声/粒子
+├── src/lesson/texture.clj # 程序化 RGBA 像素与纹理生命周期
+├── src/lesson/shader.clj  # GLSL 字符串 + uniform setter + Shader 生命周期
+├── lessons/               # L01-L12: deflesson; L13-L20: defshowcase
 ├── test/                  # clojure.test 单元测试 + 一条命令的 runner
 ├── native/libraylib.so    # jolt run / nREPL 动态加载
 ├── native/libraylib.a     # jolt build 静态链进可执行文件
 ├── dist/jolt-raylib       # 发布产物 (构建生成)
-├── vendor/raylib-6.0/     # 上游源码 (重建用, 可删)
+├── vendor/raylib-6.0/     # 上游源码/示例 (重建用, 可删)
+├── scripts/gen-demos.py   # 从 vendor 示例目录重生成 lesson.demos
 ├── scripts/build-raylib.sh
 ├── scripts/cc-raylib      # 给 jolt build 补 raylib 的系统依赖
-└── scripts/build-game.sh  # 一条命令出可执行文件
+└── scripts/build-game.sh  # 一条命令出可执行文件 (ENTRY= 可换课)
 #+end_example
 
 重建 raylib (同时产出 =.so= 和 =.a=):
@@ -65,8 +75,16 @@ bash scripts/build-raylib.sh
 | L10 ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ / 可替换鸟模型                                  |
 | L11 ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态, 可替换坦克模型                              |
 | L12 ✅ | 模型展示课                           | 一函数一模型, map 当参数, 查表分发, ~DrawRectanglePro~ / ~DrawEllipse~                |
+| L13 ✅ | 输入/窗口 showcase: 按键状态/事件, 鼠标/滚轮, 手柄, 手势, 监视器, 随机, scissor | ~GetKeyPressed~ / ~GetCharPressed~ 队列, ~Vector2~ 结构体返回, ~GetMonitor*~, ~BeginScissorMode~ |
+| L14 ✅ | 核心/帧 showcase: delta time, FPS, render texture, blend, letterbox, Camera2D, 事件, 窗口 flag, 截图 | ~SetTargetFPS~, ~RenderTexture2D~ 生命周期, ~DrawTexturePro~ 负高度翻转, ~BeginBlendMode~ |
+| L15 ✅ | 文本 showcase: DrawText/Ex/Pro, 输入框, 换行, 行距, 打字机, 内联着色, 字体过滤 | ~Font~ 聚合返回 + 按值传参, ~MeasureTextEx~ 返回 ~Vector2~, ~Font~ 内的 ~Texture2D~ |
+| L16 ✅ | 图像/纹理 showcase: Image 生成/处理/绘制, 精灵帧, 过滤/环绕, 混合, 屏幕缓冲, 视差, src/dst 矩形 | ~Image*~ 就地修改, ~rlLoadTexture~, ~SetTextureFilter/Wrap~, ~RenderTexture2D~ 描述符 |
+| L17 ✅ | 2D shapes showcase: 基本图形, 调色板, 扇形/环, 虚线, 样条, 碰撞, 缓动, 粒子, 时钟 | ~DrawPolyLines~, ~DrawSplineCatmullRom~, ~DrawCircleSector*~, ~CheckCollisionRecs~ 按值结构体 |
+| L18 ✅ | 模型/3D showcase: 立方体/球/柱/胶囊, 线框, 正交, 自由/轨道相机, billboard, picking, 体素 | ~Camera3D~ 原地 ~UpdateCamera~, ~BeginMode3D~, 3D 图元按值 ~Vector3~ |
+| L19 ✅ | 着色器 showcase: 自定义 uniform, 灰度, 调色板, 波浪, Julia/Mandelbrot, vignette, 圆角, 扫描线 | ~LoadShaderFromMemory~, ~GetShaderLocation~, ~SetShaderValue~ typed pointer, ~BeginShaderMode~ |
+| L20 ✅ | 音频 showcase: 加载/播放, volume/pitch, 多播, 包络, 声像, raw stream callback, transport, mixed, 可视化 | ~LoadSoundFromWave~ 聚合返回, ~ffi/callback :collect-safe~, ~LoadAudioStream~, 设备/流/arena 生命周期 |
 
-每完成一课, 就在 =lessons/= 加一个文件: 用 ~runtime/deflesson~ 注册一个 spec, 只写这一课的状态, 更新和绘制; 然后在这个表里打勾. 共用骨架见下文中的 "共用运行骨架".
+L01-L12 每课在 =lessons/= 里用一个 ~runtime/deflesson~ spec 写差异; L13-L20 改用 ~showcase/defshowcase~: 同一个窗口里放九个场景, 每个场景是一张普通 map (~:name~ / ~:source~ / ~:params~ / 可选 ~:update~ / ~:draw~). 数字键 ~1~..~9~ 选场景, ~[~ / ~]~ 前后切换 (超过九场时 ~0~ / ~-~ / =~ 选 10-12), ~F~ 全屏和 ~P~ 暂停仍由共用骨架处理. 纯几何放在 ~lesson.math~, 按值结构体样板放在 ~lesson.draw~, 场景函数只读起来像"画什么", 而不是"怎么填 FFI 指针". 共用骨架见下文中的 "共用运行骨架" 和 "showcase: 在 REPL 里选场景、改参数".
 
 ** 关键 FFI 约定
 
@@ -85,7 +103,7 @@ Emacs 31 已经有 ~clojure-ts-mode~, CIDER, paredit, corfu, vertico, 外部工�
 1. *先起 Jolt 的 nREPL* (在项目根目录): 运行 ~jolt nrepl-server~ (默认 7888, 并写 =.nrepl-port=). 不要用 ~cider-jack-in~, 它会启动 JVM Clojure, 然后报找不到 ~jolt/ffi~.
 2. Emacs 里 ~M-x cider-connect -> localhost:7888~ (或 ~cider-connect-clj~, 让它自动读 =.nrepl-port=).
 3. ~C-c C-k~ 加载当前文件, ~C-c C-c~ 求值当前顶层 form; 重新求值的函数下次调用即生效, 不用重启进程.
-4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (已把 ~jolt.ffi/defcfn~ 当作 ~def~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons~.
+4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (已把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw/with-*~ / ~showcase/defshowcase~ 当作 ~let~ / ~def~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test~.
 5. 需要跳转定义/重命名/格式化时, 可在 Clojure buffer 里 ~M-x eglot~ (用系统 ~clojure-lsp~); REPL 求值仍走 CIDER.
 
 所有课的游戏循环都在可启停的骨架里 (别在文件顶层开窗口):
@@ -183,6 +201,48 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 #+end_src
 
 ~(rt/pause!)~ / ~(rt/resume!)~ 是 ~P~ 键的 REPL 版本, ~(rt/toggle-pause!)~ 是按键处理用的开关. 暂停期间 ~F~ 全屏、ESC 退出、鼠标位置读取照常工作; 只有 spec 的 ~:update~ 被跳过, 所以不会重复播音效, 也不会推进 ~:t~ / 分数. 帧循环用 ~compare-and-set!~ 提交更新: 若 REPL 恰好在 update 期间改了状态, REPL 的值优先, 不会被旧状态覆盖.
+
+** showcase: 在 REPL 里选场景、改参数
+
+L13-L20 共用同一个场景注册表, 所以暂停后既能换场景, 也能改当前场景的参数, 下一帧立即生效:
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt]
+         '[lesson.showcase :as sc]
+         '[lesson.catalog :as catalog])
+
+(rt/start! :l17)          ; 或 (require 'l17-shapes) (l17-shapes/start!)
+(rt/status)               ; {:lesson :l17 :running true :paused false :state {...}}
+(sc/current)              ; 当前场景 map
+
+(rt/pause!)               ; 冻结 :update / :t / 音效, 画面继续绘制
+(sc/select! 7)            ; 0-based: 第 8 个场景 "particles"
+(sc/params! assoc :count 32)
+(swap! rt/state update :t + 10.0)
+(sc/current)              ; 新场景 + 新参数已经在 state 里
+
+(rt/resume!)              ; 从改过的状态继续
+(rt/stop!)                ; 关窗; 可重复调用
+#+end_src
+
+~:params~ 属于当前场景; 切换场景会载入该场景的默认 ~:params~. ~showcase/select!~ 在暂停时也能用, 它直接 ~swap!~ ~rt/state~, 不会重启窗口. 独立运行用 ~jolt -m l17-shapes~, 入口只是 ~(rt/run-lesson! :l17)~. 重载顺序: ~raylib.ffi~ -> ~lesson.viewport~ -> ~lesson.gfx~ -> ~lesson.math~ / ~lesson.demos~ / ~lesson.models~ / ~lesson.sfx~ -> ~lesson.runtime~ -> ~lesson.showcase~ -> ~lesson.draw~ / ~lesson.texture~ / ~lesson.shader~ -> 受影响的课, 然后 ~stop!~ / ~start!~.
+
+*** 覆盖报告
+
+每个场景的 ~:source~ 是上游示例目录里的相对名, 例如 ~"shapes/shapes_splines_drawing"~. =src/lesson/demos.clj= 是 =vendor/raylib-6.0/examples/= 的纯数据索引, ~lesson.catalog~ 把两者 join 起来:
+
+#+begin_src clojure
+(require '[lesson.catalog :as catalog])
+(catalog/report!)
+;; {:total 217 :ported 68 :scenes 72 :ratio 0.313...
+;;  :sources [...]
+;;  :unknown []
+;;  :by-category {:audio [7 11] :core [19 49] :models [6 30]
+;;                :others [0 3] :shaders [9 35] :shapes [9 41]
+;;                :text [8 16] :textures [10 32]}}
+#+end_src
+
+~[ported total]~ 表示"该类别有多少个上游示例被某个场景点名". 场景是 *代表性移植* 而不是逐行复刻: 需要外部音乐/字体/模型/贴图文件的上游示例只进索引, 不进 showcase; 所有 *可在无素材条件下展示的类别* (输入/核心/文本/纹理/2D/3D/Shader/音频) 都有可切换场景. 上游示例树变了就重跑 ~python3 scripts/gen-demos.py~.
 
 ** 第三课: 接球, 碰撞与计分
 
@@ -392,7 +452,7 @@ jolt -m l12-models
 
 #+begin_src bash
 jolt -M:test
-# -> Ran 39 tests containing 197 assertions. 0 failures, 0 errors.
+# -> Ran 52 tests containing 334 assertions. 0 failures, 0 errors.
 clj-kondo --lint src lessons test
 # -> errors: 0, warnings: 0
 #+end_src
@@ -404,10 +464,14 @@ clj-kondo --lint src lessons test
 - ~lesson.helpers-test~: ~cell-rect~ / ~point-on-ray~ / ~rotate-point~ 纯函数, 音频波形长度/范围/确定性.
 - ~lesson.models-test~: 模型注册表完整, 海鸥翅膀角度周期性/确定性, 拼错模型名会报错, 展示课选择是纯函数.
 - ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负, 以及终局时音效事件只播一次（不会卡在 :won / :game-over? 里反复响）.
+- ~lesson.math-test~: 标量/缓动端点, 颜色通道与 HSL 三原色, 向量/极坐标, 确定性噪声, 粒子老化/反弹/淡出. 它抓到过 ~ease-out-quad~ 和 ~hsl->rgba~ 的符号错误.
+- ~lesson.draw-test~: ~Vector2/3~, ~Rectangle~, ~Camera3D~, ~Texture2D~ 的写入与 ~let~ 风格宏, 少于两个控制点时不调用 spline FFI.
+- ~lesson.showcase-test~: 场景索引钳制, 数字键与 ~[~ / ~]~, 每场景 ~:params~ 加载, ~:update~ 钩子接到 ~dt~, 注册表往返.
+- ~lesson.catalog-test~: 217 个上游示例索引完整, ~:source~ join 的 coverage 报告, 八个 showcase 各九个场景且 ~:source~ 都能在索引里找到.
 
 ~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
 
-调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l12)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转.
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
 
 ** 发布可执行文件
 
@@ -425,12 +489,12 @@ bash scripts/build-game.sh
 但 raylib 依赖的 ~libX11~ / ~libGLX~ / ~libGLU~ / ~libasound~ 等仍是普通系统动态库 (用 ~ldd dist/jolt-raylib~ 查看). 所以:
 
 - 适合发布到同世代 glibc 的 Linux 桌面; 跨发行版最好在目标发行版 (或容器) 里重跑脚本.
-- 换入口/输出: ~ENTRY=l03-game OUT=dist/my-game bash scripts/build-game.sh~.
+- 换入口/输出: ~ENTRY=l03-game OUT=dist/my-game bash scripts/build-game.sh~; showcase 也一样, 例如 ~ENTRY=l17-shapes OUT=dist/l17-shapes bash scripts/build-game.sh~.
 - 想再小一点: ~bash scripts/build-game.sh --opt --boot small~ (实测 12 MB, 启动略慢).
 - *不要* ~strip dist/jolt-raylib~: Jolt 把 boot payload 附在 ELF 尾部, strip 后运行会报 ~boot payload not found~.
 
 ** 进阶参考
 
-社区已有完整绑定 (19 个模块, 187 个示例): [[https://github.com/jlt-commons/raylib-jlt][raylib-jlt]] 以及示例库: [[https://github.com/jlt-commons/raylib-jolt-demo][raylib-jolt-demo]]. 本课程先自己写最小绑定以理解 FFI; 后面可以直接借它们的实现来扩展.
+社区已有完整绑定 (19 个模块, 187 个示例): [[https://github.com/jlt-commons/raylib-jlt][raylib-jlt]] 以及示例库: [[https://github.com/jlt-commons/raylib-jolt-demo][raylib-jolt-demo]] (在线 gallery: [[https://jlt-commons.github.io/raylib-jolt-demo/][demo pages]]). 本课程先自己写最小绑定以理解 FFI; L13-L20 按 raylib 示例类别做成模块化 showcase, 并用 =lesson.demos= 收录 vendored raylib 6.0 的 217 个示例作为覆盖清单. 后面可以直接借社区绑定的实现来补齐需要外部素材的示例.
 
 Jolt FFI 文档: [[https://jolt-lang.net/docs/native-interop.html][native-interop]]. raylib API: [[https://www.raylib.com/cheatsheet/cheatsheet.html][cheatsheet]].

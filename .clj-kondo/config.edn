@@ -1,4 +1,9 @@
-{:lint-as {jolt.ffi/defcfn       clojure.core/def
+{:lint-as {lesson.draw/with-v2       clojure.core/let
+           lesson.draw/with-v3       clojure.core/let
+           lesson.draw/with-rect     clojure.core/let
+           lesson.draw/with-texture  clojure.core/let
+           lesson.draw/with-camera   clojure.core/let
+           jolt.ffi/defcfn       clojure.core/def
            jolt.ffi/with-layout  clojure.core/with-open
            jolt.scheme/defsfn    clojure.core/def}
  :linters {:unresolved-symbol {:exclude [start! stop!]}
