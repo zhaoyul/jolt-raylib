@@ -59,13 +59,15 @@
 (defonce running? (atom false))
 (defonce game-thread (atom nil))
 (defonce current-id (atom nil))
+(defonce last-error (atom nil))
 
 (defn status
   "REPL-friendly snapshot. Never deref game-thread here: that would block."
   []
   {:lesson @current-id
    :running @running?
-   :state @state})
+   :state @state
+   :error (when-let [e @last-error] (or (.getMessage e) (str e)))})
 
 (defn draw-centered-text!
   "Draw text centered horizontally, measuring it first (raylib MeasureText)."
@@ -96,6 +98,7 @@
   (when-not (contains? @specs id)
     (throw (ex-info "Unknown lesson id" {:id id :known (keys @specs)})))
   (when (compare-and-set! running? false true)
+    (reset! last-error nil)
     (let [{:keys [title width height fps setup teardown]} (spec id)
           opened? (atom false)
           resource (atom ::no-resource)]
@@ -104,6 +107,12 @@
       (let [t (future
                 (try
                   (rl/init-window width height title)
+                  ;; raylib silently refuses to open a window when there is no
+                  ;; X11 display (e.g. an nREPL started without DISPLAY). Fail
+                  ;; loudly instead of exiting the loop on frame one.
+                  (when-not (rl/is-window-ready)
+                    (throw (ex-info "raylib could not open a window"
+                                    {:lesson id :display (System/getenv "DISPLAY")})))
                   (reset! opened? true)
                   (rl/set-target-fps fps)
                   ;; GPU resources need a live window; release them before it closes.
@@ -111,6 +120,9 @@
                   ;; ESC / close button ends the loop too, not just stop!.
                   (while (and @running? (not (rl/window-should-close)))
                     (frame! (spec id)))
+                  (catch Throwable t
+                    (reset! last-error t)
+                    (println "Lesson runtime error:" t))
                   (finally
                     (when-not (= ::no-resource @resource)
                       (try (teardown @resource) (catch Throwable _ nil)))
