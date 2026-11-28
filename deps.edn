@@ -1,4 +1,6 @@
 {:paths ["src" "lessons"]
+ :aliases {:test {:extra-paths ["test"]
+                  :main-opts ["-m" "test-runner"]}}
  :jolt/native [{:name "raylib"
                 :static {:archive "native/libraylib.a"}
                 :linux ["native/libraylib.so"]
