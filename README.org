@@ -5,7 +5,7 @@
 1. raylib 的游戏循环, 绘图, 输入, 相机, 纹理, 模型, 着色器, 声音;
 2. Jolt 侧 FFI 的形状: ~defcfn~, 类型映射, 结构体如何过边界, 内存由谁释放.
 
-课程分成两段: L01-L12 是十二节小课/小游戏; L13-L20 是八个 *模块化 showcase*, 每课九个可切换场景, 合计 72 个场景. =src/raylib/ffi.clj= 现在有 204 个手写 ~defcfn~ / 314 个公开变量; =src/lesson/demos.clj= 收录了 vendored raylib 6.0 全部 217 个官方示例的索引, 用 ~lesson.catalog/report!~ 可以看到课程覆盖了其中 68 个具体示例、覆盖全部 8 个类别.
+课程分成两段: L01-L12 是十二节小课/小游戏; L13-L20 是八个 *模块化 showcase*, 每课九个可切换场景, 合计 72 个场景. [[file:src/raylib/ffi.clj::1][src/raylib/ffi.clj]] 现在有 204 个手写 ~defcfn~ / 314 个公开变量; [[file:src/lesson/demos.clj::11][src/lesson/demos.clj]] 收录了 vendored raylib 6.0 全部 217 个官方示例的索引, 用 [[file:src/lesson/catalog.clj::63][lesson.catalog/report!]] 可以看到课程覆盖了其中 68 个具体示例; 索引覆盖全部 8 个类别, 其中 7 类有代表性场景 (~:others~ 暂为 0).
 
 ** 运行条件
 
@@ -21,6 +21,8 @@
 cd /home/kevin/sandbox/jolt-raylib
 jolt -m l01-window
 #+end_src
+
+源码: [[file:lessons/l01_window.clj::23][lessons/l01_window.clj:23]] · [[file:lessons/l02_input.clj::34][lessons/l02_input.clj:34]].
 
 会弹出一个 800x450 的窗口, 画矩形, 圆和文字; 按 ESC 或点关闭按钮退出. L13-L20 也一样: ~jolt -m l13-input~ / ~jolt -m l17-shapes~ 可直接跑, 更推荐在 nREPL 里 ~start!~ 后用 ~1~..~9~ 切场景 (见 "showcase: 在 REPL 里选场景、改参数").
 
@@ -53,6 +55,8 @@ jolt-raylib/
 └── scripts/build-game.sh  # 一条命令出可执行文件 (ENTRY= 可换课)
 #+end_example
 
+源码入口（点击可直接跳到 .clj 对应行）: [[file:src/raylib/ffi.clj::14][ffi 绑定]] · [[file:src/lesson/viewport.clj::19][viewport]] · [[file:src/lesson/gfx.clj::8][gfx]] · [[file:src/lesson/models.clj::171][models]] · [[file:src/lesson/sfx.clj::12][sfx]] · [[file:src/lesson/runtime.clj::222][runtime ~frame!~]] · [[file:src/lesson/showcase.clj::143][showcase]] · [[file:src/lesson/draw.clj::62][draw 宏]] · [[file:src/lesson/math.clj::11][math]] · [[file:src/lesson/texture.clj::27][texture]] · [[file:src/lesson/shader.clj::12][shader]] · [[file:src/lesson/demos.clj::11][demos]] · [[file:src/lesson/catalog.clj::63][catalog/report!]] · [[file:test/test_runner.clj::1][test runner]].
+
 重建 raylib (同时产出 =.so= 和 =.a=):
 
 #+begin_src bash
@@ -63,38 +67,42 @@ bash scripts/build-raylib.sh
 
 | Lesson | Content                           | Jolt/FFI point                                                               |
 |--------+-----------------------------------+------------------------------------------------------------------------------|
-| L01 ✅ | 窗口, 帧循环, 背景色, 矩形/圆/文字     | ~defcfn~, ~:string~ / ~:int~ / ~:float~ / ~:uint~, ~bool~ 返回值, Color 打包成 uint        |
-| L02 ✅ | 键盘输入 + ~get-frame-time~ 做匀速移动 | ~is-key-down~ 状态 vs ~is-key-pressed~ 边沿, ~:float~ 返回值, 帧率无关运动, REPL 启停    |
-| L03 ✅ | 文本渲染细节, 碰撞检测, 计分          | ~measure-text~ 居中, ~atom~ / map 状态, 纯函数 ~colliding?~, 把 C 调用包成 Clojure 函数 |
-| L04 ✅ | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体, ~ffi/with-layout~, 嵌套字段路径              |
-| L05 ✅ | 纹理/精灵图, 帧动画                   | 大结构体返回走 rlgl 标量接口, ~ffi/alloc~ /arena, 多个 ~[:by-value ...]~ 参数           |
-| L06 ✅ | 声音 + 接宝石小游戏                  | 结构体返回值, ~ffi/callback~ 音频回调, ~:collect-safe~, 资源释放                     |
-| L07 ✅ | 鼠标画板: 输入, 窗口状态, 线条         | ~GetMousePosition~ 结构体返回, ~DrawLineEx~, ~:float~ 笔刷, 全屏 / 截图                 |
-| L08 ✅ | 贪吃蛇                              | 纯网格状态机, 可注入 rng, 食物/撞墙/成长全部可单测                                  |
-| L09 ✅ | 俄罗斯方块                           | 7-bag 随机, 旋转与踢墙, 消行计分, 硬降                                               |
-| L10 ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ / 可替换鸟模型                                  |
-| L11 ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态, 可替换坦克模型                              |
-| L12 ✅ | 模型展示课                           | 一函数一模型, map 当参数, 查表分发, ~DrawRectanglePro~ / ~DrawEllipse~                |
-| L13 ✅ | 输入/窗口 showcase: 按键状态/事件, 鼠标/滚轮, 手柄, 手势, 监视器, 随机, scissor | ~GetKeyPressed~ / ~GetCharPressed~ 队列, ~Vector2~ 结构体返回, ~GetMonitor*~, ~BeginScissorMode~ |
-| L14 ✅ | 核心/帧 showcase: delta time, FPS, render texture, blend, letterbox, Camera2D, 事件, 窗口 flag, 截图 | ~SetTargetFPS~, ~RenderTexture2D~ 生命周期, ~DrawTexturePro~ 负高度翻转, ~BeginBlendMode~ |
-| L15 ✅ | 文本 showcase: DrawText/Ex/Pro, 输入框, 换行, 行距, 打字机, 内联着色, 字体过滤 | ~Font~ 聚合返回 + 按值传参, ~MeasureTextEx~ 返回 ~Vector2~, ~Font~ 内的 ~Texture2D~ |
-| L16 ✅ | 图像/纹理 showcase: Image 生成/处理/绘制, 精灵帧, 过滤/环绕, 混合, 屏幕缓冲, 视差, src/dst 矩形 | ~Image*~ 就地修改, ~rlLoadTexture~, ~SetTextureFilter/Wrap~, ~RenderTexture2D~ 描述符 |
-| L17 ✅ | 2D shapes showcase: 基本图形, 调色板, 扇形/环, 虚线, 样条, 碰撞, 缓动, 粒子, 时钟 | ~DrawPolyLines~, ~DrawSplineCatmullRom~, ~DrawCircleSector*~, ~CheckCollisionRecs~ 按值结构体 |
-| L18 ✅ | 模型/3D showcase: 立方体/球/柱/胶囊, 线框, 正交, 自由/轨道相机, billboard, picking, 体素 | ~Camera3D~ 原地 ~UpdateCamera~, ~BeginMode3D~, 3D 图元按值 ~Vector3~ |
-| L19 ✅ | 着色器 showcase: 自定义 uniform, 灰度, 调色板, 波浪, Julia/Mandelbrot, vignette, 圆角, 扫描线 | ~LoadShaderFromMemory~, ~GetShaderLocation~, ~SetShaderValue~ typed pointer, ~BeginShaderMode~ |
-| L20 ✅ | 音频 showcase: 加载/播放, volume/pitch, 多播, 包络, 声像, raw stream callback, transport, mixed, 可视化 | ~LoadSoundFromWave~ 聚合返回, ~ffi/callback :collect-safe~, ~LoadAudioStream~, 设备/流/arena 生命周期 |
+| [[file:lessons/l01_window.clj::23][L01]] ✅ | 窗口, 帧循环, 背景色, 矩形/圆/文字     | ~defcfn~, ~:string~ / ~:int~ / ~:float~ / ~:uint~, ~bool~ 返回值, Color 打包成 uint        |
+| [[file:lessons/l02_input.clj::34][L02]] ✅ | 键盘输入 + ~get-frame-time~ 做匀速移动 | ~is-key-down~ 状态 vs ~is-key-pressed~ 边沿, ~:float~ 返回值, 帧率无关运动, REPL 启停    |
+| [[file:lessons/l03_game.clj::106][L03]] ✅ | 文本渲染细节, 碰撞检测, 计分          | ~measure-text~ 居中, ~atom~ / map 状态, 纯函数 ~colliding?~, 把 C 调用包成 Clojure 函数 |
+| [[file:lessons/l04_camera.clj::98][L04]] ✅ | ~Camera2D~: 滚动世界                  | ~ffi/layout~, ~[:by-value ...]~ 传结构体, ~ffi/with-layout~, 嵌套字段路径              |
+| [[file:lessons/l05_sprites.clj::125][L05]] ✅ | 纹理/精灵图, 帧动画                   | 大结构体返回走 rlgl 标量接口, ~ffi/alloc~ /arena, 多个 ~[:by-value ...]~ 参数           |
+| [[file:lessons/l06_sound.clj::192][L06]] ✅ | 声音 + 接宝石小游戏                  | 结构体返回值, ~ffi/callback~ 音频回调, ~:collect-safe~, 资源释放                     |
+| [[file:lessons/l07_paint.clj::83][L07]] ✅ | 鼠标画板: 输入, 窗口状态, 线条         | ~GetMousePosition~ 结构体返回, ~DrawLineEx~, ~:float~ 笔刷, 全屏 / 截图                 |
+| [[file:lessons/l08_snake.clj::122][L08]] ✅ | 贪吃蛇                              | 纯网格状态机, 可注入 rng, 食物/撞墙/成长全部可单测                                  |
+| [[file:lessons/l09_tetris.clj::220][L09]] ✅ | 俄罗斯方块                           | 7-bag 随机, 旋转与踢墙, 消行计分, 硬降                                               |
+| [[file:lessons/l10_flappy.clj::132][L10]] ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ / 可替换鸟模型                                  |
+| [[file:lessons/l11_tanks.clj::204][L11]] ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态, 可替换坦克模型                              |
+| [[file:lessons/l12_models.clj::104][L12]] ✅ | 模型展示课                           | 一函数一模型, map 当参数, 查表分发, ~DrawRectanglePro~ / ~DrawEllipse~                |
+| [[file:lessons/l13_input.clj::247][L13]] ✅ | 输入/窗口 showcase: 按键状态/事件, 鼠标/滚轮, 手柄, 手势, 监视器, 随机, scissor | ~GetKeyPressed~ / ~GetCharPressed~ 队列, ~Vector2~ 结构体返回, ~GetMonitor*~, ~BeginScissorMode~ |
+| [[file:lessons/l14_core.clj::259][L14]] ✅ | 核心/帧 showcase: delta time, FPS, render texture, blend, letterbox, Camera2D, 事件, 窗口 flag, 截图 | ~SetTargetFPS~, ~RenderTexture2D~ 生命周期, ~DrawTexturePro~ 负高度翻转, ~BeginBlendMode~ |
+| [[file:lessons/l15_text.clj::223][L15]] ✅ | 文本 showcase: DrawText/Ex/Pro, 输入框, 换行, 行距, 打字机, 内联着色, 字体过滤 | ~Font~ 聚合返回 + 按值传参, ~MeasureTextEx~ 返回 ~Vector2~, ~Font~ 内的 ~Texture2D~ |
+| [[file:lessons/l16_textures.clj::260][L16]] ✅ | 图像/纹理 showcase: Image 生成/处理/绘制, 精灵帧, 过滤/环绕, 混合, 屏幕缓冲, 视差, src/dst 矩形 | ~Image*~ 就地修改, ~rlLoadTexture~, ~SetTextureFilter/Wrap~, ~RenderTexture2D~ 描述符 |
+| [[file:lessons/l17_shapes.clj::235][L17]] ✅ | 2D shapes showcase: 基本图形, 调色板, 扇形/环, 虚线, 样条, 碰撞, 缓动, 粒子, 时钟 | ~DrawPolyLines~, ~DrawSplineCatmullRom~, ~DrawCircleSector*~, ~CheckCollisionRecs~ 按值结构体 |
+| [[file:lessons/l18_models3d.clj::211][L18]] ✅ | 模型/3D showcase: 立方体/球/柱/胶囊, 线框, 正交, 自由/轨道相机, billboard, picking, 体素 | ~Camera3D~ 原地 ~UpdateCamera~, ~BeginMode3D~, 3D 图元按值 ~Vector3~ |
+| [[file:lessons/l19_shaders.clj::208][L19]] ✅ | 着色器 showcase: 自定义 uniform, 灰度, 调色板, 波浪, Julia/Mandelbrot, vignette, 圆角, 扫描线 | ~LoadShaderFromMemory~, ~GetShaderLocation~, ~SetShaderValue~ typed pointer, ~BeginShaderMode~ |
+| [[file:lessons/l20_audio.clj::286][L20]] ✅ | 音频 showcase: 加载/播放, volume/pitch, 多播, 包络, 声像, raw stream callback, transport, mixed, 可视化 | ~LoadSoundFromWave~ 聚合返回, ~ffi/callback :collect-safe~, ~LoadAudioStream~, 设备/流/arena 生命周期 |
 
-L01-L12 每课在 =lessons/= 里用一个 ~runtime/deflesson~ spec 写差异; L13-L20 改用 ~showcase/defshowcase~: 同一个窗口里放九个场景, 每个场景是一张普通 map (~:name~ / ~:source~ / ~:params~ / 可选 ~:update~ / ~:draw~). 数字键 ~1~..~9~ 选场景, ~[~ / ~]~ 前后切换 (超过九场时 ~0~ / ~-~ / =~ 选 10-12), ~F~ 全屏和 ~P~ 暂停仍由共用骨架处理. 纯几何放在 ~lesson.math~, 按值结构体样板放在 ~lesson.draw~, 场景函数只读起来像"画什么", 而不是"怎么填 FFI 指针". 共用骨架见下文中的 "共用运行骨架" 和 "showcase: 在 REPL 里选场景、改参数".
+点击上表 Lxx 直接打开对应课文件: L01-L12 跳到 ~runtime/deflesson~ spec, L13-L20 跳到九场场景表 (~def scenes~); 各课正文另有“源码”链接, 可直接跳到场景表与 ~defshowcase~ 注册入口.
+
+L01-L12 每课在 =lessons/= 里用一个 ~runtime/deflesson~ spec 写差异; L13-L20 改用 ~showcase/defshowcase~: 同一个窗口里放九个场景, 每个场景是一张普通 map (~:name~ / ~:source~ / ~:params~ / 可选 ~:update~ / ~:draw~). 数字键 ~1~..~9~ 选场景, ~[~ / ~]~ 前后切换 (目前八个 showcase 都是九场, ~0~ / ~-~ / =~ 暂时用不上; 场景数超过九场时才可用来选 10-12), ~F~ 全屏和 ~P~ 暂停仍由共用骨架处理. 纯几何放在 ~lesson.math~, 按值结构体样板放在 ~lesson.draw~, 场景函数读起来像"画什么", 而不是"怎么填 FFI 指针". 共用骨架见下文中的 "共用运行骨架" 和 "showcase: 在 REPL 里选场景、改参数".
 
 ** 关键 FFI 约定
 
 - =deps.edn= 的 ~:jolt/native~ 让 ~jolt run~ / REPL 在代码运行前 ~dlopen~ =native/libraylib.so=; ~defcfn~ 会在这个库里找符号. ~jolt build~ 则改走同一条 spec 里的 ~:static~ 归档, 把 raylib 链进二进制.
 - ~Color~ 在 raylib 里是 4 个 ~uint8~. x86-64/aarch64 ABI 下它和 ~uint32~ 一样走一个寄存器, 所以 ~rgba~ 把颜色打包成整数, 绑定签名写 ~:uint~. 这是 raylib-jlt 也在用的技巧.
 - 函数签名尽量和 =raylib.h= 一一对应; 更顺手的 keyword 参数包装放在上层, 不混进 ~defcfn~.
-- ~:float~ 是严格的: C 里声明 ~float~ 的参数必须传 Jolt 的 ~Float~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 而不是 ~60~. ~:double~ 则可以传普通小数.
+- ~:float~ 是严格的: C 里声明 ~float~ 的参数要传 Jolt 的 ~Float~ 或 ~Double~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 或 ~60.0~ 而不是 ~60~. ~:double~ 则可以传普通小数.
 - 结构体按值传递用 ~ffi/layout~ 描述形状, 签名写 ~[:by-value [:struct ...]]~; 参数是自己持有的存储指针. descriptor 在宏展开时读取, 所以要写成字面量. 24 字节的 ~Camera2D~ 有一部分走栈, Jolt 自带 Chez 已修好栈参数布局, ~(jolt.ffi/stack-args-correct?)~ 为 ~true~.
 - 结构体 *返回值* 也用 ~[:by-value ...]~ 写返回类型; Jolt 会多要一个目标指针作为第一个参数, 由调用方分配和释放. 即使 C 函数没有参数也要传这个指针, 例如 ~(ffi/with-layout [p rl/vector2-layout] (rl/get-mouse-position p) ...)~. C 回调用 ~ffi/foreign-callable~ 或 ~ffi/callback~; 如果 C 在自己起的线程上调用 (例如音频线程), 必须加 ~:collect-safe~.
 - ~ffi/with-layout~ 只接受一对 ~[pointer layout]~ 绑定; 要多个结构体就嵌套写, 不要写成 Clojure ~let~ 那样的多绑定向量.
+
+对应源码: [[file:src/raylib/ffi.clj::335][rgba]] · [[file:src/raylib/ffi.clj::154][camera2d-layout]] · [[file:src/raylib/ffi.clj::188][vector2-layout]] · [[file:src/raylib/ffi.clj::223][render-texture-layout]] · [[file:src/raylib/ffi.clj::279][Wave/Sound/AudioStream layouts]] · [[file:src/raylib/ffi.clj::312][音频绑定]].
 
 ** Emacs 工作流 (推荐)
 
@@ -103,7 +111,7 @@ Emacs 31 已经有 ~clojure-ts-mode~, CIDER, paredit, corfu, vertico, 外部工�
 1. *先起 Jolt 的 nREPL* (在项目根目录): 运行 ~jolt nrepl-server~ (默认 7888, 并写 =.nrepl-port=). 不要用 ~cider-jack-in~, 它会启动 JVM Clojure, 然后报找不到 ~jolt/ffi~.
 2. Emacs 里 ~M-x cider-connect -> localhost:7888~ (或 ~cider-connect-clj~, 让它自动读 =.nrepl-port=).
 3. ~C-c C-k~ 加载当前文件, ~C-c C-c~ 求值当前顶层 form; 重新求值的函数下次调用即生效, 不用重启进程.
-4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (已把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw/with-*~ / ~showcase/defshowcase~ 当作 ~let~ / ~def~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test~.
+4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test~.
 5. 需要跳转定义/重命名/格式化时, 可在 Clojure buffer 里 ~M-x eglot~ (用系统 ~clojure-lsp~); REPL 求值仍走 CIDER.
 
 所有课的游戏循环都在可启停的骨架里 (别在文件顶层开窗口):
@@ -132,7 +140,7 @@ jolt -m l02-input        # 普通运行: 方向键移动, R 单次重置
 
 ** 共用运行骨架 (nREPL 驱动)
 
-raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和帧循环全部收在 =src/lesson/runtime.clj=, 每课不再重复. 一课的 "差异" 只有一个 spec:
+raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和帧循环全部收在 [[file:src/lesson/runtime.clj::222][src/lesson/runtime.clj]] (~frame!~ 在 222 行), 每课不再重复. 一课的 "差异" 只有一个 spec:
 
 #+begin_src clojure
 (runtime/deflesson :l02
@@ -147,7 +155,7 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 
 需要 GPU 资源时用可选的 ~:setup~ / ~:teardown~ 钩子: ~setup~ 在窗口创建后调用, ~teardown~ 在关窗前调用, 所以纹理有上下文, ~stop!~ / ESC 都会释放. 钩子只在启动时取一次; spec 的 ~:update~ / ~:draw~ 仍然每帧重读.
 
-~deflesson~ 在三课里都生成同样的入口:
+[[file:src/lesson/runtime.clj::312][deflesson]] 在 L01-L12 每一课里都生成同样的入口:
 
 #+begin_src clojure
 (require 'l02-input)
@@ -204,7 +212,7 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 
 ** showcase: 在 REPL 里选场景、改参数
 
-L13-L20 共用同一个场景注册表, 所以暂停后既能换场景, 也能改当前场景的参数, 下一帧立即生效:
+L13-L20 共用同一个场景注册表 ([[file:src/lesson/showcase.clj::143][lesson.showcase/defshowcase]]; 选场 / 改参助手在 [[file:src/lesson/showcase.clj::130][select!]] 和 [[file:src/lesson/showcase.clj::137][params!]]), 所以暂停后既能换场景, 也能改当前场景的参数, 下一帧立即生效:
 
 #+begin_src clojure
 (require '[lesson.runtime :as rt]
@@ -225,11 +233,11 @@ L13-L20 共用同一个场景注册表, 所以暂停后既能换场景, 也能�
 (rt/stop!)                ; 关窗; 可重复调用
 #+end_src
 
-~:params~ 属于当前场景; 切换场景会载入该场景的默认 ~:params~. ~showcase/select!~ 在暂停时也能用, 它直接 ~swap!~ ~rt/state~, 不会重启窗口. 独立运行用 ~jolt -m l17-shapes~, 入口只是 ~(rt/run-lesson! :l17)~. 重载顺序: ~raylib.ffi~ -> ~lesson.viewport~ -> ~lesson.gfx~ -> ~lesson.math~ / ~lesson.demos~ / ~lesson.models~ / ~lesson.sfx~ -> ~lesson.runtime~ -> ~lesson.showcase~ -> ~lesson.draw~ / ~lesson.texture~ / ~lesson.shader~ -> 受影响的课, 然后 ~stop!~ / ~start!~.
+~:params~ 属于当前场景; 切换场景会载入该场景的默认 ~:params~. ~showcase/select!~ 在暂停时也能用, 它直接 ~swap!~ ~rt/state~, 不会重启窗口. 独立运行用 ~jolt -m l17-shapes~, 入口只是 ~(rt/run-lesson! :l17)~. 重载顺序: ~raylib.ffi~ -> ~lesson.viewport~ -> ~lesson.gfx~ -> ~lesson.math~ / ~lesson.demos~ / ~lesson.models~ / ~lesson.sfx~ -> ~lesson.runtime~ -> ~lesson.showcase~ -> ~lesson.draw~ / ~lesson.texture~ / ~lesson.shader~ -> 受影响的课, 然后 ~stop!~ / ~start!~. 注意各 showcase 的 ~:footer~ 已经写了 ~P: pause~, 骨架还会统一追加 ~F: fullscreen~ / ~P: pause~, 所以页脚里的 ~P: pause~ 会显示两遍; 这只是显示上的小重复, 不影响暂停 / 全屏.
 
 *** 覆盖报告
 
-每个场景的 ~:source~ 是上游示例目录里的相对名, 例如 ~"shapes/shapes_splines_drawing"~. =src/lesson/demos.clj= 是 =vendor/raylib-6.0/examples/= 的纯数据索引, ~lesson.catalog~ 把两者 join 起来:
+每个场景的 ~:source~ 是上游示例目录里的相对名, 例如 ~"shapes/shapes_splines_drawing"~. [[file:src/lesson/demos.clj::11][src/lesson/demos.clj]] 是 =vendor/raylib-6.0/examples/= 的纯数据索引, [[file:src/lesson/catalog.clj::46][lesson.catalog]] 把两者 join 起来:
 
 #+begin_src clojure
 (require '[lesson.catalog :as catalog])
@@ -249,6 +257,8 @@ L13-L20 共用同一个场景注册表, 所以暂停后既能换场景, 也能�
 #+begin_src bash
 jolt -m l03-game
 #+end_src
+
+源码: [[file:lessons/l03_game.clj::106][lessons/l03_game.clj:106]] (~runtime/deflesson~ spec; ~colliding?~ / ~random-ball~ 在同文件里).
 
 蓝板接红球, 撞到板 ~score +1~, 漏到底部 ~misses +1~, R 重置. REPL 里同样用:
 
@@ -277,6 +287,8 @@ jolt -m l03-game
 #+begin_src bash
 jolt -m l04-camera
 #+end_src
+
+源码: [[file:lessons/l04_camera.clj::98][lessons/l04_camera.clj:98]] (~runtime/deflesson~ spec; ~camera2d-layout~ 与纯函数 ~clamp~ 在同文件里).
 
 WASD / 方向键在一个 2400x1600 的世界里移动蓝方块, 相机用 ~Camera2D~ 跟随;
 ~Q~ / ~E~ 缩小 / 放大, ~R~ 重置. 状态只有 ~:player-x~ / ~:player-y~ / ~:zoom~,
@@ -310,6 +322,8 @@ REPL 里同样用 ~start!~ / ~stop!~ 启停.
 jolt -m l05-sprites
 #+end_src
 
+源码: [[file:lessons/l05_sprites.clj::125][lessons/l05_sprites.clj:125]] (~runtime/deflesson~ spec; ~pixel-rgba~ / ~sprite-bytes~ 在同文件里).
+
 一只用代码画出来的小生物左右走动, 4 帧动画存在同一张 128x32 的 RGBA 纹理里,
 不需要图片文件. ~pixel-rgba~ / ~sprite-bytes~ 都是纯函数, 可以直接在 REPL 里查像素.
 
@@ -331,6 +345,8 @@ jolt -m l05-sprites
 jolt -m l06-sound
 #+end_src
 
+源码: [[file:lessons/l06_sound.clj::192][lessons/l06_sound.clj:192]] (~runtime/deflesson~ spec; ~colliding?~ / ~step~ / ~spawn-gem~ 在同文件里).
+
 接住掉落的宝石, 接到 / 漏掉各播一个用代码生成的短音; 背景音乐是 Clojure
 回调在 raylib 的音频线程上填的 PCM. 这是前五课的汇总: 帧循环, 输入, 碰撞计分,
 纯函数, FFI 结构体, 资源释放.
@@ -340,13 +356,15 @@ jolt -m l06-sound
 - *结构体返回值*: ~LoadSoundFromWave~ / ~LoadAudioStream~ 返回 32 字节结构体. Jolt 把目标指针当作第一个参数, 调用方自己分配并持有这块存储: ~(ffi/alloc rl/sound-layout)~ 然后 ~(rl/load-sound-from-wave sound wave)~.
 - *C 回调进 Jolt*: ~SetAudioStreamCallback~ 收函数指针; 用 ~ffi/callback~ 在 ~shared-arena~ 上创建, 并加 ~:collect-safe~ (raylib 在它自己起的音频线程上调用, 不是 Jolt 线程). 回调签名 ~[:pointer :uint] :void~, 用 ~ffi/write-array~ 写交错的 float 立体声.
 
-短音生成走 ~Wave~ -> ~LoadSoundFromWave~: 内存里造 16-bit mono PCM, 用 arena 管暂存字节, 加载后把 ~Sound~ 拷到持久存储. ~:setup~ 初始化音频设备并开流, ~:teardown~ 先 ~StopAudioStream~ 再释放回调 arena, 卸载声音 / 流, 最后 ~CloseAudioDevice~. ~step~ / ~colliding?~ / ~spawn-gem~ 是纯函数, 可以直接在 REPL 里测.
+短音生成走 ~Wave~ -> ~LoadSoundFromWave~: 内存里造 16-bit mono PCM, 用 arena 管暂存字节, 加载后把 ~Sound~ 拷到持久存储. ~:setup~ 初始化音频设备并开流, ~:teardown~ 先 ~StopAudioStream~ 再释放回调 arena, 卸载声音 / 流, 最后 ~CloseAudioDevice~. ~colliding?~ 是纯函数, 可以直接在 REPL 里测; ~step~ 把逻辑拆得很干净, 但重生时调用的 ~spawn-gem~ 用 ~rand~, 所以重生位置那一步不可复现.
 
 ** 第七课: 鼠标画板与窗口状态
 
 #+begin_src bash
 jolt -m l07-paint
 #+end_src
+
+源码: [[file:lessons/l07_paint.clj::83][lessons/l07_paint.clj:83]] (~runtime/deflesson~ spec; ~append-stroke~ 在同文件里).
 
 按住左键画线, 滚轮改笔刷粗细, 数字键 1..6 换颜色, ~C~ 清空, ~F~ 全屏切换 (骨架统一处理, 画面等比放大且鼠标坐标同步映射), ~S~ 把当前帧存成 =paint.png=. 这一课把 raylib 的输入面从键盘扩到鼠标和窗口:
 
@@ -360,6 +378,8 @@ jolt -m l07-paint
 #+begin_src bash
 jolt -m l08-snake
 #+end_src
+
+源码: [[file:lessons/l08_snake.clj::122][lessons/l08_snake.clj:122]] (~runtime/deflesson~ spec; ~step-world~ / ~place-food~ 在同文件里).
 
 方向键 / WASD 转向, ~R~ 重开. 网格状态全是纯函数:
 
@@ -376,6 +396,8 @@ jolt -m l08-snake
 #+begin_src bash
 jolt -m l09-tetris
 #+end_src
+
+源码: [[file:lessons/l09_tetris.clj::220][lessons/l09_tetris.clj:220]] (~runtime/deflesson~ spec; ~rotations~ / ~clear-lines~ / ~hard-drop~ 在同文件里).
 
 左右移动, 上旋转 (带踢墙), 下软降, 空格硬降, ~R~ 重开. 核心规则不碰 FFI:
 
@@ -395,6 +417,8 @@ jolt -m l09-tetris
 jolt -m l10-flappy
 #+end_src
 
+源码: [[file:lessons/l10_flappy.clj::132][lessons/l10_flappy.clj:132]] (~runtime/deflesson~ spec; ~step-world~ / ~pipe-hit?~ 在同文件里).
+
 空格 / 上 / ~W~ / 鼠标左键扑翼, ~R~ 重开. ~step-world~ 是完整的物理帧: 重力加速, 扑翼给向上的速度, 管道移动 / 生成 / 计分, 地面与管道碰撞. ~gap-frac~ 作为显式参数传入, 单测可以固定管道空隙.
 
 #+begin_src clojure
@@ -403,7 +427,7 @@ jolt -m l10-flappy
 (l10-flappy/pipe-hit? 100 {:x 100 :gap 180})
 #+end_src
 
-鸟的画法已抽到 =src/lesson/models.clj=: ~:bird-ball~ 是原来的 ~DrawPoly~ 多边形, ~:bird-gull~ 是一只灰背白腹、深色翼尖、橙色喙的海鸥 —— 身体用 ~DrawEllipse~ 叠出层次, 翅膀是随相位扇动的锥形三角形, 还有尾羽和眼睛. 翅膀由游戏已有的 ~:t~ 相位驱动, 游戏状态里不增加动画字段. 模型只接收一个普通 map, raylib 的结构体样板藏在 gfx 助手里.
+鸟的画法已抽到 [[file:src/lesson/models.clj::171][src/lesson/models.clj]] 的 ~models~ 注册表: ~:bird-ball~ 是原来的 ~DrawPoly~ 多边形, ~:bird-gull~ 是一只灰背白腹、深色翼尖、橙色喙的海鸥 —— 身体用 ~DrawEllipse~ 叠出层次, 翅膀是随相位扇动的锥形三角形, 还有尾羽和眼睛. 翅膀由游戏已有的 ~:t~ 相位驱动, 游戏状态里不增加动画字段. 模型只接收一个普通 map, raylib 的结构体样板藏在 gfx 助手里.
 
 REPL 里可以随时换模型, 物理和碰撞完全不受影响:
 
@@ -417,6 +441,8 @@ REPL 里可以随时换模型, 物理和碰撞完全不受影响:
 #+begin_src bash
 jolt -m l11-tanks
 #+end_src
+
+源码: [[file:lessons/l11_tanks.clj::204][lessons/l11_tanks.clj:204]] (~runtime/deflesson~ spec; ~fire~ / ~advance-bullets~ / ~enemy-step~ / ~step-world~ 在同文件里).
 
 ~WASD~ / 方向键开车, 空格 / 鼠标左键开火, ~R~ 重开. 这是前面所有概念的汇总:
 
@@ -438,15 +464,187 @@ REPL 里换模型:
 jolt -m l12-models
 #+end_src
 
+源码: [[file:lessons/l12_models.clj::104][lessons/l12_models.clj:104]] (~runtime/deflesson~ spec; 选择函数是纯函数, 在同文件里).
+
 这是前面抽象的可执行说明书, 也是单独调试某个组件的抓手: 上半屏按四个相位画出海鸥的扇翅, 下半屏按 0/45/90/180 度画出坦克, 右侧放大显示当前选中的模型. 展示课用深色背景, 白色海鸥和蓝色坦克都看得清. ~1~/~2~ 换鸟模型, ~3~/~4~ 换坦克模型, ~F~ 仍然全屏.
 
-=src/lesson/models.clj= 的设计刻意保持很小:
+[[file:src/lesson/models.clj::171][src/lesson/models.clj]] 的设计刻意保持很小:
 
 - 一个模型就是 ~(fn [ctx] ...)~, ~ctx~ 是普通 map (~:x~ / ~:y~ / ~:angle~ 或 ~:phase~ / ~:scale~ / ~:color~); 不用新类型, 不用 protocol.
 - ~models~ 是一个 keyword -> 函数的 map, ~models/draw!~ 只做查表调用; 拼错名字会带可用列表报错, 不会静默画错.
 - ~:phase~ 由游戏的 ~:t~ 传入, 翅膀角度由纯函数 ~gull-wing-angle~ 算出来. 模型不存状态, 所以 ~step-world~ 仍是纯函数, 同一个模型也能放进展示课.
 - ~lesson.gfx~ 里的 ~draw-triangle!~ / ~draw-segment!~ / ~draw-rotated-rect!~ / ~draw-rounded-box!~ / ~draw-ring!~ / ~point-on-ray~ / ~rotate-point~ 把 ~ffi/with-layout~ 收在一处: 模型代码读起来是画什么, 而不是怎么传 ~Vector2~.
 - L10 / L11 用 ~defonce~ atom 存 ~bird-model~ / ~tank-model~: 这是表现层的旋钮, 不该污染游戏 state, 但 REPL 里 ~reset!~ 立刻生效.
+
+** 第十三课: 输入/窗口 showcase
+
+#+begin_src bash
+jolt -m l13-input
+#+end_src
+
+源码: 场景表 [[file:lessons/l13_input.clj::247][lessons/l13_input.clj:247]] · 注册入口 [[file:lessons/l13_input.clj::274][lessons/l13_input.clj:274]].
+
+九场按顺序: ~key state~ (held keys 表), ~key events~ (~get-key-pressed~ / ~get-char-pressed~ 队列), ~mouse~, ~wheel~, ~gamepad~, ~gestures~, ~monitors~, ~random/time~, ~scissor~. 数字键 ~1~..~9~ 选场, ~[~ / ~]~ 步进; 场景专用键只有 ~R~ (random/time 重播种), 触控场在桌面上用鼠标代替触点.
+
+FFI 要点: ~is-key-down~ 状态 vs ~get-key-pressed~ 边沿队列; ~get-mouse-position~ 等返回结构体仍要调用方给目标指针; ~get-current-monitor~ / ~get-monitor-width~ / ~get-monitor-height~ 读监视器; ~begin-scissor-mode~ / ~end-scissor-mode~ 做裁剪.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l13)
+(rt/pause!)
+(sc/select! 3)              ; 0-based: mouse wheel
+(sc/params! assoc :size 40) ; 圆半径, 下一帧生效
+(rt/resume!)
+#+end_src
+
+** 第十四课: 核心/帧 showcase
+
+#+begin_src bash
+jolt -m l14-core
+#+end_src
+
+源码: 场景表 [[file:lessons/l14_core.clj::259][lessons/l14_core.clj:259]] · 注册入口 [[file:lessons/l14_core.clj::280][lessons/l14_core.clj:280]].
+
+九场: ~delta time~, ~FPS control~, ~render texture~, ~blend modes~, ~letterbox~, ~Camera2D~, ~key events~, ~window flags~, ~screenshot~. 场景专用键: ~Q~/~E~ 调 FPS, ~Q~/~W~/~E~/~T~ 切 blend, 方向键/WASD 在 Camera2D 里移动, ~SPACE~ 看 press/release/repeat, ~S~ 把帧存成 =l14-frame.png=.
+
+FFI 要点: ~set-target-fps~; ~load-render-texture~ 描述符与 ~draw-texture-pro~ 负源高度翻转; ~begin-blend-mode~; ~is-window-state~; ~take-screenshot~.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l14)
+(rt/pause!)
+(sc/select! 5)                      ; 0-based: Camera2D
+(sc/params! assoc :x 400.0 :y 300.0) ; 直接改玩家世界坐标
+(rt/resume!)
+#+end_src
+
+** 第十五课: 文本 showcase
+
+#+begin_src bash
+jolt -m l15-text
+#+end_src
+
+源码: 场景表 [[file:lessons/l15_text.clj::223][lessons/l15_text.clj:223]] · 注册入口 [[file:lessons/l15_text.clj::244][lessons/l15_text.clj:244]].
+
+九场: ~DrawText~, ~DrawTextEx~, ~DrawTextPro~, ~input box~, ~wrap/bounds~, ~line spacing~, ~writing~, ~inline style~, ~font filters~. 输入框场景直接打字、~BACKSPACE~ 删除; ~Q~/~E~ 调字号、行距或字体过滤.
+
+FFI 要点: ~load-font~ / ~unload-font~ 聚合返回, ~Font~ 内嵌 ~Texture2D~; ~draw-text-ex~ / ~draw-text-pro~ 按值传 ~Font~ 和 ~Vector2~; ~measure-text-ex~ 返回 ~Vector2~; ~set-texture-filter~.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l15)
+(rt/pause!)
+(sc/select! 1)              ; 0-based: DrawTextEx
+(sc/params! assoc :size 32.0)
+(rt/resume!)
+#+end_src
+
+** 第十六课: 图像/纹理 showcase
+
+#+begin_src bash
+jolt -m l16-textures
+#+end_src
+
+源码: 场景表 [[file:lessons/l16_textures.clj::260][lessons/l16_textures.clj:260]] · 注册入口 [[file:lessons/l16_textures.clj::281][lessons/l16_textures.clj:281]].
+
+九场: ~image gen~, ~image process~, ~image draw~, ~sprite sheet~, ~filters/wrap~, ~blend textures~, ~screen buffer~, ~parallax~, ~src/dst rect~. ~Q~/~W~/~E~/~T~ 切过滤、环绕与混合模式.
+
+FFI 要点: ~gen-image-*~ / ~image-*~ 就地修改 ~Image~; ~rl-load-texture~ 走标量 texture id; ~set-texture-filter~ / ~set-texture-wrap~; ~draw-texture-rec~ / ~draw-texture-pro~ 按值传 ~Rectangle~ 与 ~Vector2~; ~RenderTexture2D~ 描述符.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc]
+         '[raylib.ffi :as rl])
+(rt/start! :l16)
+(rt/pause!)
+(sc/select! 4)                                  ; 0-based: filters/wrap
+(sc/params! assoc :filter rl/TEXTURE-FILTER-POINT)
+(rt/resume!)
+#+end_src
+
+** 第十七课: 2D shapes showcase
+
+#+begin_src bash
+jolt -m l17-shapes
+#+end_src
+
+源码: 场景表 [[file:lessons/l17_shapes.clj::235][lessons/l17_shapes.clj:235]] · 注册入口 [[file:lessons/l17_shapes.clj::256][lessons/l17_shapes.clj:256]].
+
+九场: ~basic shapes~, ~palette~, ~sectors~, ~dashed~, ~splines~, ~collisions~, ~easings~, ~particles~, ~clocks~. ~SPACE~ 或鼠标左键在 particles 场撒粒子; splines / particles 的 ~:count~ 可在 REPL 改.
+
+FFI 要点: ~draw-poly-lines~, ~draw-spline-catmull-rom~, ~draw-circle-sector*~, ~draw-line-dashed~, ~check-collision-recs~ 按值传 ~Rectangle~; 碰撞、缓动与粒子推进都是 ~lesson.math~ 里的纯函数.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l17)
+(rt/pause!)
+(sc/select! 7)              ; 0-based: particles
+(sc/params! assoc :count 60)
+(rt/resume!)
+#+end_src
+
+** 第十八课: 模型/3D showcase
+
+#+begin_src bash
+jolt -m l18-models3d
+#+end_src
+
+源码: 场景表 [[file:lessons/l18_models3d.clj::211][lessons/l18_models3d.clj:211]] · 注册入口 [[file:lessons/l18_models3d.clj::233][lessons/l18_models3d.clj:233]].
+
+九场: ~rotating cube~, ~primitives~, ~wire boxes~, ~orthographic~, ~free camera~, ~orbital camera~, ~billboard~, ~3D picking~, ~voxel field~. 自由/轨道相机场用 WASD / 鼠标; ~P~ 暂停时相机也一起冻结.
+
+FFI 要点: ~Camera3D~ 存在调用方持有的指针里并原地 ~update-camera~; ~begin-mode-3d~; 3D 图元通过 ~lesson.draw~ 按值传 ~Vector3~ (立方体/球/柱/胶囊); ~draw-billboard~. 3D picking 场用的是纯函数近似屏幕到地面格子的映射, 不是 ~GetRayCollision*~ 系列 API.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l18)
+(rt/pause!)
+(sc/select! 4)              ; 0-based: free camera
+(rt/resume!)                ; 之后 WASD / 鼠标控制相机
+#+end_src
+
+** 第十九课: 着色器 showcase
+
+#+begin_src bash
+jolt -m l19-shaders
+#+end_src
+
+源码: 场景表 [[file:lessons/l19_shaders.clj::208][lessons/l19_shaders.clj:208]] · 注册入口 [[file:lessons/l19_shaders.clj::228][lessons/l19_shaders.clj:228]].
+
+九场: ~custom uniform~, ~grayscale~, ~palette~, ~waves~, ~julia set~, ~mandelbrot~, ~vignette~, ~rounded mask~, ~scanlines~. ~Q~/~E~ 改 palette、amplitude、zoom、amount 或 radius; ~P~ 暂停时 uniform 一起冻结.
+
+FFI 要点: ~load-shader-from-memory~, ~get-shader-location~, ~set-shader-value~ typed pointer, ~begin-shader-mode~; GLSL 源码在 [[file:src/lesson/shader.clj::12][src/lesson/shader.clj]], 重载该文件后下一帧就能看到新效果.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l19)
+(rt/pause!)
+(sc/select! 2)              ; 0-based: palette
+(sc/params! assoc :palette 1)
+(rt/resume!)
+#+end_src
+
+** 第二十课: 音频 showcase
+
+#+begin_src bash
+jolt -m l20-audio
+#+end_src
+
+源码: 场景表 [[file:lessons/l20_audio.clj::286][lessons/l20_audio.clj:286]] · 注册入口 [[file:lessons/l20_audio.clj::307][lessons/l20_audio.clj:307]].
+
+九场: ~load/play~, ~volume/pitch~, ~multi~, ~envelope~, ~panning~, ~raw stream~, ~transport~, ~mixed callback~, ~visualizer~. ~SPACE~ 触发声音, ~Q~/~E~ 调音量/声像, ~W~/~R~ 调 pitch, ~M~ 停多播或停声音, ~B~/~N~ 是 transport 的暂停/恢复, ~Q~/~W~/~E~ 在 raw stream 场切波形.
+
+FFI 要点: ~lesson.sfx/load-sound!~ 用 ~load-sound-from-wave~ 聚合返回把程序化 PCM 变成 ~Sound~; raw stream 回调在 ~shared-arena~ 上用 ~ffi/callback ... :collect-safe~ 创建; ~load-audio-stream~ / ~play-audio-stream~; ~:teardown~ 停流、关 arena、卸载声音并关音频设备.
+
+这里是代表性移植, 不是逐行复刻: envelope 场目前只画 ~exp(-5t)~ 曲线, mixed callback 复用 raw stream 回调 (没有绑定 ~AttachAudioMixedProcessor~), visualizer 是纯函数合成柱状图而不是真 FFT; 三者的 ~:source~ 仍计入 coverage 索引.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
+(rt/start! :l20)
+(rt/pause!)
+(sc/select! 1)              ; 0-based: volume/pitch
+(sc/params! assoc :volume 0.4)
+(rt/resume!)
+#+end_src
 
 ** 单元测试与调试
 
@@ -471,7 +669,7 @@ clj-kondo --lint src lessons test
 
 ~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
 
-调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试要先 ~(require 'l01-window ... 'l20-audio)~ 把课注册进 ~rt/specs~ (否则 ~start!~ 会报 ~Unknown lesson id~), 然后依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
 
 ** 发布可执行文件
 
@@ -480,7 +678,7 @@ clj-kondo --lint src lessons test
 #+begin_src bash
 cd /home/kevin/sandbox/jolt-raylib
 bash scripts/build-game.sh
-# -> dist/jolt-raylib   (18 MB, ELF)
+# -> dist/jolt-raylib   (约 20 MB, ELF)
 ./dist/jolt-raylib       # 和 jolt -m l02-input 行为一致, ESC 退出
 #+end_src
 
@@ -490,11 +688,11 @@ bash scripts/build-game.sh
 
 - 适合发布到同世代 glibc 的 Linux 桌面; 跨发行版最好在目标发行版 (或容器) 里重跑脚本.
 - 换入口/输出: ~ENTRY=l03-game OUT=dist/my-game bash scripts/build-game.sh~; showcase 也一样, 例如 ~ENTRY=l17-shapes OUT=dist/l17-shapes bash scripts/build-game.sh~.
-- 想再小一点: ~bash scripts/build-game.sh --opt --boot small~ (实测 12 MB, 启动略慢).
+- 想再小一点: ~bash scripts/build-game.sh --opt --boot small~ (实测约 13 MB, 启动略慢).
 - *不要* ~strip dist/jolt-raylib~: Jolt 把 boot payload 附在 ELF 尾部, strip 后运行会报 ~boot payload not found~.
 
 ** 进阶参考
 
-社区已有完整绑定 (19 个模块, 187 个示例): [[https://github.com/jlt-commons/raylib-jlt][raylib-jlt]] 以及示例库: [[https://github.com/jlt-commons/raylib-jolt-demo][raylib-jolt-demo]] (在线 gallery: [[https://jlt-commons.github.io/raylib-jolt-demo/][demo pages]]). 本课程先自己写最小绑定以理解 FFI; L13-L20 按 raylib 示例类别做成模块化 showcase, 并用 =lesson.demos= 收录 vendored raylib 6.0 的 217 个示例作为覆盖清单. 后面可以直接借社区绑定的实现来补齐需要外部素材的示例.
+社区已有完整绑定 (19 个模块, 187 个示例): [[https://github.com/jlt-commons/raylib-jlt][raylib-jlt]] 以及示例库: [[https://github.com/jlt-commons/raylib-jolt-demo][raylib-jolt-demo]] (在线 gallery: [[https://jlt-commons.github.io/raylib-jolt-demo/][demo pages]]). 本课程先自己写最小绑定以理解 FFI; L13-L20 按 raylib 示例类别做成模块化 showcase, 并用 [[file:src/lesson/demos.clj::11][lesson.demos]] 收录 vendored raylib 6.0 的 217 个示例作为覆盖清单. 后面可以直接借社区绑定的实现来补齐需要外部素材的示例.
 
 Jolt FFI 文档: [[https://jolt-lang.net/docs/native-interop.html][native-interop]]. raylib API: [[https://www.raylib.com/cheatsheet/cheatsheet.html][cheatsheet]].
