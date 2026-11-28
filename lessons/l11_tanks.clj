@@ -204,5 +204,10 @@
    :draw draw!
    :footer "WASD / arrows: drive   space / mouse: fire   R: restart"
    :setup (fn [] (sfx/setup! {:hit [700 0.15 :up]
-                             :hurt [110 0.3 :down]}))
+                              :hurt [110 0.3 :down]}))
    :teardown sfx/teardown!})
+
+(comment
+  (start!)
+  (stop!)
+  )
