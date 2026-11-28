@@ -27,13 +27,23 @@
       (is (= ["not/an/upstream/demo"] (:unknown report)))
       (is (= [2 41] (:shapes (:by-category report))))
       (is (= [0 11] (:audio (:by-category report))))))
+  (testing "fidelity counts scenes and distinct sources independently"
+    (let [report (catalog/coverage
+                  {:a [{:source "shapes/shapes_basic_shapes" :fidelity :sketch}
+                       {:source "shapes/shapes_basic_shapes" :fidelity :full}]
+                   :b [{:source "shapes/shapes_dashed_line"}]})]
+      (is (= {:sketch 1 :representative 1 :full 1} (:fidelity report)))
+      (is (= {:sketch 0 :representative 1 :full 1} (:ported-fidelity report)))))
   (testing "all eight showcase namespaces register nine switchable scenes"
     (let [ids (catalog/load-showcases!)]
       (is (= [:l13 :l14 :l15 :l16 :l17 :l18 :l19 :l20] ids))
       (doseq [id ids]
         (is (= 9 (count (showcase/scenes id))) (str id " scene count")))
-      (let [{:keys [ported scenes total unknown]} (catalog/report!)]
+      (let [{:keys [ported scenes total unknown fidelity ported-fidelity]}
+            (catalog/report!)]
         (is (= 217 total))
         (is (= 72 scenes))
         (is (< 60 ported total))
-        (is (empty? unknown))))))
+        (is (empty? unknown))
+        (is (= {:sketch 0 :representative 69 :full 3} fidelity))
+        (is (= {:sketch 0 :representative 65 :full 3} ported-fidelity))))))

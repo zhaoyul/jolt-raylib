@@ -44,13 +44,13 @@
                      (rl/image-flip-horizontal img)))
     :tinted (gen! (fn [img]
                     (rl/gen-image-gradient-linear img 160 100 0 rl/WHITE rl/GRAY)
-                    (rl/image-tint img rl/MAGENTA)))
+                    (rl/image-color-tint img rl/MAGENTA)))
     :gray (gen! (fn [img]
                   (rl/gen-image-white-noise img 160 100 (float 0.5))
-                  (rl/image-grayscale img)))
+                  (rl/image-color-grayscale img)))
     :inverted (gen! (fn [img]
                       (rl/gen-image-checked img 160 100 4 4 rl/WHITE rl/BLACK)
-                      (rl/image-invert img)))}
+                      (rl/image-color-invert img)))}
 
    :painted
    (gen! (fn [img]

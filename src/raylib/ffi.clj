@@ -268,7 +268,8 @@
 ;; ---------------------------------------------------------------------------
 ;; Audio (raudio)
 ;;
-;; Wave is 24 bytes, Sound and AudioStream are 32 bytes. LoadSoundFromWave and
+;; Wave is 24 bytes, AudioStream is 32 bytes and Sound is 40 bytes
+;; (AudioStream + frameCount) in raylib 6.0. LoadSoundFromWave and
 ;; LoadAudioStream return structs by value: Jolt writes the result into a
 ;; destination pointer we supply as the first Jolt argument. AudioCallback is
 ;; `void (*)(void *buffer, unsigned int frames)`, bound as a :pointer and set
@@ -280,8 +281,10 @@
   (ffi/layout [:struct [[:frame-count :uint] [:sample-rate :uint]
                         [:sample-size :uint] [:channels :uint] [:data :pointer]]]))
 (def sound-layout
-  (ffi/layout [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+  ;; raylib 6.0: Sound { AudioStream stream; unsigned int frameCount; }
+  (ffi/layout [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
                         [:frame-count :uint]]]))
 (def audio-stream-layout
   (ffi/layout [:struct [[:buffer :pointer] [:processor :pointer]
@@ -294,17 +297,20 @@
 (ffi/defcfn load-sound-from-wave "LoadSoundFromWave"
   [[:by-value [:struct [[:frame-count :uint] [:sample-rate :uint]
                         [:sample-size :uint] [:channels :uint] [:data :pointer]]]]]
-  [:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                       [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
+  [:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                         [:sample-rate :uint] [:sample-size :uint]
+                                         [:channels :uint]]]]
                        [:frame-count :uint]]]])
 (ffi/defcfn play-sound "PlaySound"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :void)
 (ffi/defcfn unload-sound "UnloadSound"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :void)
 
 (ffi/defcfn load-audio-stream "LoadAudioStream" [:uint :uint :uint]
   [:by-value [:struct [[:buffer :pointer] [:processor :pointer]
@@ -322,6 +328,11 @@
 (ffi/defcfn unload-audio-stream "UnloadAudioStream"
   [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
                         [:sample-rate :uint] [:sample-size :uint] [:channels :uint]]]]] :void)
+
+;; The mixed processor receives the final stereo mix. Its pointer is stored
+;; globally by raylib, so keep the same callback alive until it is detached.
+(ffi/defcfn attach-audio-mixed-processor "AttachAudioMixedProcessor" [:pointer] :void)
+(ffi/defcfn detach-audio-mixed-processor "DetachAudioMixedProcessor" [:pointer] :void)
 
 ;; ---------------------------------------------------------------------------
 ;; Colors
@@ -669,12 +680,12 @@
 (ffi/defcfn image-flip-vertical "ImageFlipVertical" [:pointer] :void)
 (ffi/defcfn image-flip-horizontal "ImageFlipHorizontal" [:pointer] :void)
 (ffi/defcfn image-rotate "ImageRotate" [:pointer :int] :void)
-(ffi/defcfn image-filter-blur "ImageFilterBlur" [:pointer :int] :void)
-(ffi/defcfn image-invert "ImageInvert" [:pointer] :void)
-(ffi/defcfn image-grayscale "ImageGrayscale" [:pointer] :void)
-(ffi/defcfn image-tint "ImageTint" [:pointer :uint] :void)
-(ffi/defcfn image-contrast "ImageContrast" [:pointer :float] :void)
-(ffi/defcfn image-brightness "ImageBrightness" [:pointer :int] :void)
+(ffi/defcfn image-blur-gaussian "ImageBlurGaussian" [:pointer :int] :void)
+(ffi/defcfn image-color-invert "ImageColorInvert" [:pointer] :void)
+(ffi/defcfn image-color-grayscale "ImageColorGrayscale" [:pointer] :void)
+(ffi/defcfn image-color-tint "ImageColorTint" [:pointer :uint] :void)
+(ffi/defcfn image-color-contrast "ImageColorContrast" [:pointer :float] :void)
+(ffi/defcfn image-color-brightness "ImageColorBrightness" [:pointer :int] :void)
 (ffi/defcfn image-alpha-mask "ImageAlphaMask"
   [:pointer [:by-value [:struct [[:data :pointer] [:width :int] [:height :int]
                                   [:mipmaps :int] [:format :int]]]]] :void)
@@ -817,36 +828,50 @@
 
 ;; --- more audio -------------------------------------------------------------
 
-(ffi/defcfn play-sound-multi "PlaySoundMulti"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
-(ffi/defcfn stop-sound-multi "StopSoundMulti" [] :void)
+;; PlaySoundMulti/StopSoundMulti were removed in raylib 6.0: overlap sounds by
+;; loading several Sound structs and calling PlaySound on each of them.
+
 (ffi/defcfn stop-sound "StopSound"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :void)
 (ffi/defcfn pause-sound "PauseSound"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :void)
 (ffi/defcfn resume-sound "ResumeSound"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :void)
 (ffi/defcfn is-sound-playing "IsSoundPlaying"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]]] :bool)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]]] :bool)
 (ffi/defcfn set-sound-volume "SetSoundVolume"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]] :float] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]] :float] :void)
 (ffi/defcfn set-sound-pitch "SetSoundPitch"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]] :float] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]] :float] :void)
 (ffi/defcfn set-sound-pan "SetSoundPan"
-  [[:by-value [:struct [[:buffer :pointer] [:processor :pointer]
-                        [:sample-rate :uint] [:sample-size :uint] [:channels :uint]
-                        [:frame-count :uint]]]] :float] :void)
+  [[:by-value [:struct [[:stream [:struct [[:buffer :pointer] [:processor :pointer]
+                                          [:sample-rate :uint] [:sample-size :uint]
+                                          [:channels :uint]]]]
+                       [:frame-count :uint]]]] :float] :void)
+
+(defn f32
+  "Coerce a Clojure number to the C `float` required by a :float FFI argument.
+   Jolt rejects a boxed integer there (t: invalid foreign-procedure argument)."
+  [x] (float x))
+
+(defn set-sound-volume! [sound volume] (set-sound-volume sound (f32 volume)))
+(defn set-sound-pitch! [sound pitch] (set-sound-pitch sound (f32 pitch)))
+(defn set-sound-pan! [sound pan] (set-sound-pan sound (f32 pan)))

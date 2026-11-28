@@ -52,6 +52,48 @@
       (finally
         (reset! sut/last-error nil)))))
 
+(deftest inspect-is-a-compact-snapshot
+  (let [old-state @sut/state
+        old-error @sut/last-error
+        boom (try (throw (ex-info "boom" {})) (catch Throwable t t))]
+    (try
+      (reset! sut/state {:scene 3 :t 1.5 :x 9})
+      (reset! sut/last-error boom)
+      (let [snapshot (sut/inspect)]
+        (is (= [:scene :t :x] (:state-keys snapshot)))
+        (is (= 3 (:scene snapshot)))
+        (is (close? 1.5 (:t snapshot)))
+        (is (= "boom" (:error snapshot)))
+        (is (not (contains? snapshot :state))))
+      (finally
+        (reset! sut/state old-state)
+        (reset! sut/last-error old-error)))))
+
+(deftest error-banner-shows-the-last-frame-error
+  (let [texts (atom [])
+        old-error @sut/last-error
+        boom (try (throw (ex-info "canvas boom" {})) (catch Throwable t t))]
+    (try
+      (reset! sut/last-error boom)
+      (with-redefs [rl/draw-rectangle (fn [& _] nil)
+                    rl/draw-text (fn [text _x y _size _color]
+                                   (swap! texts conj [text y]))]
+        (sut/draw-error-banner! 800 450))
+      (is (= 396 (second (first @texts))))
+      (is (.contains (ffirst @texts) "canvas boom"))
+      (finally
+        (reset! sut/last-error old-error)))))
+
+(deftest virtual-frame-draws-the-error-banner
+  (let [calls (atom [])]
+    (with-redefs [sut/draw-error-banner! (fn [& _] (swap! calls conj :error))
+                  sut/draw-paused-banner! (fn [& _] nil)
+                  sut/draw-centered-text! (fn [& _] nil)]
+      (@#'sut/draw-virtual-frame!
+       {:width 800 :height 450 :draw (fn [_] nil) :footer nil}
+       {:scene 0 :t 0.0}))
+    (is (= [:error] @calls))))
+
 (deftest f-key-toggles-fullscreen
   (let [toggles (atom 0)]
     (with-redefs [rl/is-key-pressed (fn [key]

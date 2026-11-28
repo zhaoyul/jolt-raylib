@@ -1,6 +1,7 @@
 (ns lesson.showcase-test
   (:require [clojure.test :refer [deftest is testing]]
-            [lesson.showcase :as sut]))
+             [lesson.runtime :as rt]
+             [lesson.showcase :as sut]))
 
 (def scenes
   [{:name "a" :params {:count 1}}
@@ -59,3 +60,27 @@
     (let [id :test-showcase-registry]
       (is (= id (sut/register! id scenes)))
       (is (= scenes (sut/scenes id))))))
+
+(deftest repl-help-describes-the-current-scene
+  (let [id :test-showcase-help
+        ss [{:name "one" :source "shapes/shapes_basic_shapes"
+             :fidelity :full :params {:count 1}}]
+        old-id @rt/current-id
+        old-state @rt/state]
+    (try
+      (sut/register! id ss)
+      (reset! rt/current-id id)
+      (reset! rt/state (sut/initial-state ss))
+      (let [data (sut/help-data)]
+        (is (= id (:lesson data)))
+        (is (= 0 (:scene data)))
+        (is (= "one" (:name data)))
+        (is (= "shapes/shapes_basic_shapes" (:source data)))
+        (is (= :full (:fidelity data)))
+        (is (= {:count 1} (:params data)))
+        (is (some #(.contains % "fullscreen") (:keys data))))
+      (with-redefs [clojure.core/println (fn [& _] nil)]
+        (is (= id (:lesson (sut/help!)))))
+      (finally
+        (reset! rt/current-id old-id)
+        (reset! rt/state old-state)))))

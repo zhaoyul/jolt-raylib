@@ -100,6 +100,20 @@
    :state @state
    :error (when-let [e @last-error] (or (.getMessage e) (str e)))})
 
+(defn inspect
+  "Compact REPL snapshot for a running lesson: who, flags, error and the keys
+   of the shared state atom (plus scene/time for showcases). Like `status`,
+   it never dereferences the game thread."
+  []
+  (let [snapshot (status)
+        st (:state snapshot)]
+    (cond-> {:lesson (:lesson snapshot)
+             :running (:running snapshot)
+             :paused (:paused snapshot)
+             :error (:error snapshot)
+             :state-keys (when (map? st) (vec (keys st)))}
+      (map? st) (assoc :scene (:scene st) :t (:t st)))))
+
 (defn draw-centered-text!
   "Draw text centered horizontally, measuring it first (raylib MeasureText)."
   [text y size color]
@@ -122,6 +136,18 @@
     (rl/draw-rectangle 0 0 (int width) (int height) (rl/rgba 8 12 18 110))
     (rl/draw-rectangle (- x 12) (- y 10) (+ w 24) 38 (rl/rgba 8 12 18 210))
     (rl/draw-text text x y size rl/WHITE)))
+
+(defn draw-error-banner!
+  "Show the last caught error inside the virtual canvas. A frame error used to
+   be visible only in (rt/status); now the window tells the same story."
+  [width height]
+  (when-let [message (:error (status))]
+    (let [text (str "ERROR: " message)
+          text (if (> (count text) 96) (str (subs text 0 93) "...") text)
+          size 14
+          y (- (int height) 62)]
+      (rl/draw-rectangle 0 y (int width) 32 (rl/rgba 120 0 0 225))
+      (rl/draw-text text 8 (+ y 8) size rl/WHITE))))
 
 (defn handle-fullscreen-key!
   "Global key shared by every lesson: F toggles fullscreen. raylib restores the
@@ -201,6 +227,7 @@
       ((:draw cfg) state)
       (when @paused?
         (draw-paused-banner! width height))
+      (draw-error-banner! width height)
       (when-let [footer (:footer cfg)]
         (draw-centered-text! (str footer "   F: fullscreen   "
                                   (if @paused? "P: resume" "P: pause"))
@@ -274,8 +301,16 @@
                   (setup-render-target! width height)
                   (reset! resource (setup))
                   ;; ESC / close button ends the loop too, not just stop!.
-                  (while (and @running? (not (rl/window-should-close)))
-                    (frame! (spec id)))
+                   ;; A broken frame must not silently close the window:
+                   ;; record it, keep drawing and show it on the canvas.
+                   (while (and @running? (not (rl/window-should-close)))
+                     (try
+                       (frame! (spec id))
+                       (catch Throwable t
+                         (let [message (or (.getMessage t) (str t))]
+                           (when-not (= message (:error (status)))
+                             (reset! last-error t)
+                             (println "Lesson frame error:" message))))))
                   (catch Throwable t
                     (reset! last-error t)
                     (println "Lesson runtime error:" t))

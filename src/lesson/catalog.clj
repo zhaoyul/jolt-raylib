@@ -43,21 +43,60 @@
             [category [(count (filter #(contains? selected (:source %)) items))
                        (count items)]]))))
 
+(def fidelity-rank
+  "Ordered honesty labels, weakest first. A scene without :fidelity is a
+   representative port: it shows the upstream effect with simplified data."
+  {:sketch 0 :representative 1 :full 2})
+
+(def fidelity-levels [:sketch :representative :full])
+
+(defn fidelity-of
+  "The honesty label of `scene`, defaulting to :representative."
+  [scene]
+  (let [f (:fidelity scene :representative)]
+    (if (contains? fidelity-rank f) f :representative)))
+
+(defn- empty-fidelity-counts
+  []
+  {:sketch 0 :representative 0 :full 0})
+
 (defn coverage
-  "Pure: report how many upstream demos are represented by `scenes-by-id`."
+  "Pure: report how many upstream demos are represented by `scenes-by-id`.
+
+   The old `:ported` count is every distinct known `:source`. `:fidelity`
+   counts scenes; `:ported-fidelity` counts distinct sources by their best
+   scene, so one full scene does not get hidden by a sketch on the same source."
   [scenes-by-id]
   (let [known (known-sources)
-        ported (into #{} (filter known)
-                     (map :source (mapcat val scenes-by-id)))
-        unknown (into #{} (remove known)
-                      (map :source (mapcat val scenes-by-id)))
-        total (count demos/demos)]
+        scenes (mapcat val scenes-by-id)
+        ported (into #{} (filter known) (map :source scenes))
+        unknown (into #{} (remove known) (map :source scenes))
+        total (count demos/demos)
+        best-by-source (reduce
+                         (fn [m scene]
+                           (let [src (:source scene)]
+                             (if (contains? known src)
+                               (update m src (fn [old]
+                                               (max (or old -1)
+                                                    (get fidelity-rank
+                                                         (fidelity-of scene)))))
+                               m)))
+                         {} scenes)
+        ported-fidelity (reduce-kv
+                          (fn [m _src rank]
+                            (update m (nth fidelity-levels rank) inc))
+                          (empty-fidelity-counts) best-by-source)
+        scene-fidelity (reduce (fn [m scene]
+                                 (update m (fidelity-of scene) inc))
+                               (empty-fidelity-counts) scenes)]
     {:total total
      :ported (count ported)
-     :scenes (reduce + (map (comp count val) scenes-by-id))
+     :scenes (count scenes)
      :ratio (double (/ (count ported) total))
      :sources (vec (sort ported))
      :unknown (vec (sort unknown))
+     :fidelity scene-fidelity
+     :ported-fidelity ported-fidelity
      :by-category (category-coverage ported)}))
 
 (defn report!

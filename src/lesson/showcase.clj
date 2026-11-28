@@ -6,9 +6,10 @@
 
      {:name \"basic shapes\"          ; shown in the header
       :source \"shapes/shapes_basic_shapes\"  ; upstream example it ports
-      :params {}                     ; default REPL-editable parameters
-      :update (fn [state dt] state)  ; optional
-      :draw   (fn [state] nil)}      ; optional
+       :params {}                     ; default REPL-editable parameters
+       :fidelity :representative      ; optional honesty label (see catalog)
+       :update (fn [state dt] state)  ; optional
+       :draw   (fn [state] nil)}      ; optional
 
    `defshowcase` registers a normal lesson.runtime spec. The shared state is a
    map with :scene (index), :t (elapsed seconds) and :params (the scene's own
@@ -139,6 +140,34 @@
   [f & args]
   (apply swap! rt/state update :params f args)
   (:params @rt/state))
+
+(defn help-data
+  "Compact description of the running showcase: lesson id, current scene,
+   its upstream source/fidelity and the keys/REPL helpers available now."
+  []
+  (let [id (current-id)
+        ss (when id (scenes id))
+        st @rt/state
+        scene (when ss (scene-at ss st))]
+    {:lesson id
+     :scene (:scene st)
+     :name (:name scene)
+     :source (:source scene)
+     :fidelity (when scene (:fidelity scene :representative))
+     :params (:params st)
+     :keys ["1-9 select scene" "[ ] cycle" "F fullscreen" "P pause"]
+     :repl-helpers ["sc/select!" "sc/params!" "sc/current" "rt/inspect"]}))
+
+(defn help!
+  "Print a short guide for the lesson on screen. Returns `help-data` so a
+   script can inspect the same values."
+  []
+  (let [data (help-data)]
+    (println "lesson:" (:lesson data) "scene:" (:scene data) (:name data))
+    (println "source:" (:source data) "fidelity:" (:fidelity data))
+    (println "keys:  1-9 select   [ ] cycle   F fullscreen   P pause")
+    (println "REPL:  (sc/select! n) (sc/params! assoc :k v) (sc/current) (rt/inspect)")
+    data))
 
 (defmacro defshowcase
   "Register `id` as a showcase with the scenes from the calling namespace.
