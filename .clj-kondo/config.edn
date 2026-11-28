@@ -1,7 +1,8 @@
 {:lint-as {jolt.ffi/defcfn       clojure.core/def
            jolt.ffi/with-layout  clojure.core/with-open
            jolt.scheme/defsfn    clojure.core/def}
- :linters {:unresolved-namespace
+ :linters {:unresolved-symbol {:exclude [start! stop!]}
+           :unresolved-namespace
            {:exclude [jolt.host jolt.ffi jolt.fibers jolt.scheme jolt.fs
                       jolt.image jolt.infix jolt.io-poller jolt.nrepl
                       jolt.parser jolt.process jolt.socket jolt.time
