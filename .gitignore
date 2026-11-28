@@ -12,6 +12,9 @@ native/*.dylib
 native/*.a
 vendor/
 
+# Editor / LSP caches
+.lsp/
+
 # Emacs
 *~
 \#*\#
