@@ -14,14 +14,19 @@
 
     (require '[lesson.runtime :as rt] 'l02-input)
     (rt/start! :l02)      ; or (l02-input/start!)
-    (rt/status)           ; {:lesson :l02 :running true :state {...}}
-    (rt/stop!)            ; or (l02-input/stop!)
+    (rt/status)           ; {:lesson :l02 :running true :paused false :state {...}}
+  (rt/pause!)           ; freeze update; drawing keeps running
+  (swap! rt/state assoc :x 100.0) ; visible on the next frame
+  (rt/resume!)          ; or press P again
+  (rt/stop!)            ; or (l02-input/stop!)
 
   `jolt -m lNN-xxx` calls the generated -main, which blocks until the window
   closes and then exits. ESC / the close button quits every lesson. F toggles
   fullscreen everywhere: lessons keep drawing at their virtual resolution into
   a render texture, and the runtime scales it to fit the real window with a
-  uniform, letterboxed transform; mouse input is mapped back the same way."
+  uniform, letterboxed transform; mouse input is mapped back the same way.
+  P freezes `update` but not `draw`, so REPL edits to `state` show up on the
+  next frame; press P to resume."
   (:require [jolt.ffi :as ffi]
             [lesson.viewport :as viewport]
             [raylib.ffi :as rl]))
@@ -61,17 +66,37 @@
 ;; ---------------------------------------------------------------------------
 
 (defonce state (atom nil))
+(defonce paused? (atom false))
 (defonce running? (atom false))
 (defonce game-thread (atom nil))
 (defonce current-id (atom nil))
 (defonce last-error (atom nil))
 (defonce render-target (atom nil))
 
+(defn pause!
+  "REPL equivalent of the P key: stop calling the lesson update function.
+   Drawing keeps running, so a swap! on state is visible right away."
+  []
+  (reset! paused? true)
+  :paused)
+
+(defn resume!
+  "REPL equivalent of pressing P again: start calling update once more."
+  []
+  (reset! paused? false)
+  :running)
+
+(defn toggle-pause!
+  "Used by the P key and available from the REPL for scripts."
+  []
+  (if @paused? (resume!) (pause!)))
+
 (defn status
   "REPL-friendly snapshot. Never deref game-thread here: that would block."
   []
   {:lesson @current-id
    :running @running?
+   :paused @paused?
    :state @state
    :error (when-let [e @last-error] (or (.getMessage e) (str e)))})
 
@@ -85,6 +110,19 @@
                   size
                   color)))
 
+(defn draw-paused-banner!
+  "Dim the virtual canvas and show why the world is frozen. Drawn after the
+   lesson so REPL edits are still visible behind the tint."
+  [width height]
+  (let [text "PAUSED - edit rt/state in nREPL, P to resume"
+        size 18
+        w (rl/measure-text text size)
+        x (int (/ (- (double width) (double w)) 2.0))
+        y (int (- (/ (double height) 2.0) 16.0))]
+    (rl/draw-rectangle 0 0 (int width) (int height) (rl/rgba 8 12 18 110))
+    (rl/draw-rectangle (- x 12) (- y 10) (+ w 24) 38 (rl/rgba 8 12 18 210))
+    (rl/draw-text text x y size rl/WHITE)))
+
 (defn handle-fullscreen-key!
   "Global key shared by every lesson: F toggles fullscreen. raylib restores the
    window's previous size and position when toggling back; the render-target
@@ -92,6 +130,13 @@
   []
   (when (rl/is-key-pressed rl/KEY-F)
     (rl/toggle-fullscreen)))
+
+(defn handle-pause-key!
+  "Global key shared by every lesson: P freezes update but keeps drawing,
+   so nREPL edits to state are visible on the next frame."
+  []
+  (when (rl/is-key-pressed rl/KEY-P)
+    (toggle-pause!)))
 
 (defn- setup-render-target!
   "Allocate the RenderTexture2D once the window (and its GL context) exists."
@@ -145,27 +190,44 @@
             (rl/draw-texture-pro tex src dst origin (float 0.0) rl/WHITE)))))))
 
 (defn- draw-virtual-frame!
-  "Run a lesson's draw code with get-screen-* reporting the virtual canvas,
-   even though the real window may be fullscreen. Includes the shared footer."
+  "Run a lesson draw fn with get-screen-* reporting the virtual canvas,
+   even though the real window may be fullscreen. A paused frame still draws;
+   it just adds a banner and a resume hint to the shared footer."
   [cfg state]
   (let [width (get cfg :width 800)
         height (get cfg :height 450)]
     (with-redefs [rl/get-screen-width (fn [] width)
                   rl/get-screen-height (fn [] height)]
       ((:draw cfg) state)
+      (when @paused?
+        (draw-paused-banner! width height))
       (when-let [footer (:footer cfg)]
-        (draw-centered-text! (str footer "   F: fullscreen")
+        (draw-centered-text! (str footer "   F: fullscreen   "
+                                  (if @paused? "P: resume" "P: pause"))
                              (- height 28) 16 rl/GRAY)))))
+
+(defn- step-state!
+  "One frame of the lesson update, unless paused. compare-and-set! means a
+   REPL edit during the frame wins: we draw the current atom value instead
+   of overwriting it with a stale one."
+  [cfg dt]
+  (if @paused?
+    @state
+    (let [before @state
+          next-state ((:update cfg) before dt)]
+      (if (compare-and-set! state before next-state)
+        next-state
+        @state))))
 
 (defn- frame! [cfg]
   (handle-fullscreen-key!)
+  (handle-pause-key!)
   (let [width (get cfg :width 800)
         height (get cfg :height 450)
         dt (double (rl/get-frame-time))
-        s ((:update cfg) @state dt)]
+        s (step-state! cfg dt)]
     (viewport/update! width height
                       (rl/get-screen-width) (rl/get-screen-height))
-    (reset! state s)
     (rl/begin-drawing)
     (if-let [rt @render-target]
       (do
@@ -191,6 +253,7 @@
   (when (compare-and-set! running? false true)
     (reset! last-error nil)
     (reset! render-target nil)
+    (reset! paused? false)
     (let [{:keys [title width height fps setup teardown]} (spec id)
           opened? (atom false)
           resource (atom ::no-resource)]
@@ -222,7 +285,8 @@
                       (try (teardown @resource) (catch Throwable _ nil)))
                     (when @opened?
                       (try (rl/close-window) (catch Throwable _ nil)))
-                    (reset! running? false))))]
+                    (reset! running? false)
+                    (reset! paused? false))))]
         (reset! game-thread t)
         t))))
 
@@ -230,6 +294,7 @@
   "Ask the loop to finish, join its thread, and leave a clean state."
   []
   (reset! running? false)
+  (reset! paused? false)
   (when-let [t @game-thread]
     (try
       @t

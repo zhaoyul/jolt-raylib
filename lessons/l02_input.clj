@@ -41,4 +41,9 @@
 (comment
   (start!)
   (stop!)
+
+  ;; Pause with P, edit state in the REPL, then resume:
+  (lesson.runtime/pause!)
+  (swap! lesson.runtime/state assoc :x 100.0 :resets 42)
+  (lesson.runtime/resume!)
   )

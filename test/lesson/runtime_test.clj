@@ -39,8 +39,10 @@
     (let [st (sut/status)]
       (is (contains? st :lesson))
       (is (contains? st :running))
+      (is (contains? st :paused))
       (is (contains? st :state))
-      (is (or (true? (:running st)) (false? (:running st)))))))
+      (is (or (true? (:running st)) (false? (:running st))))
+      (is (or (true? (:paused st)) (false? (:paused st)))))))
 
 (deftest status-reports-frame-errors
   (let [boom (try (throw (ex-info "boom" {})) (catch Throwable t t))]
@@ -63,34 +65,128 @@
       (sut/handle-fullscreen-key!)
       (is (= 1 @toggles)))))
 
+(deftest p-key-toggles-pause
+  (let [old @sut/paused?]
+    (try
+      (reset! sut/paused? false)
+      (with-redefs [rl/is-key-pressed (fn [key] (= rl/KEY-P key))]
+        (sut/handle-pause-key!)
+        (is (true? @sut/paused?))
+        (sut/handle-pause-key!)
+        (is (false? @sut/paused?)))
+      (with-redefs [rl/is-key-pressed (fn [_] false)]
+        (sut/handle-pause-key!)
+        (is (false? @sut/paused?)))
+      (finally
+        (reset! sut/paused? old)))))
+
+(deftest pause-helpers-are-repl-friendly
+  (let [old @sut/paused?]
+    (try
+      (is (= :paused (sut/pause!)))
+      (is (true? @sut/paused?))
+      (is (= :running (sut/resume!)))
+      (is (false? @sut/paused?))
+      (is (= :paused (sut/toggle-pause!)))
+      (is (= :running (sut/toggle-pause!)))
+      (finally
+        (reset! sut/paused? old)))))
+
+(deftest paused-frame-freezes-update-and-shows-repl-edits
+  (let [old-paused @sut/paused?
+        old-state @sut/state
+        updates (atom 0)
+        seen (atom [])
+        cfg {:background rl/RAYWHITE
+             :update (fn [s _] (swap! updates inc) (update s :n inc))
+             :draw (fn [s] (swap! seen conj (:n s)))
+             :footer nil}]
+    (try
+      (reset! sut/paused? true)
+      (reset! sut/state {:n 0})
+      (with-redefs [rl/get-frame-time (fn [] 0.016)
+                    rl/is-key-pressed (fn [_] false)
+                    sut/draw-paused-banner! (fn [& _] nil)
+                    rl/begin-drawing (fn [] nil)
+                    rl/clear-background (fn [_] nil)
+                    rl/end-drawing (fn [] nil)]
+        (@(var sut/frame!) cfg)
+        (is (= [0] @seen))
+        (is (= 0 @updates))
+        (swap! sut/state assoc :n 42)
+        (@(var sut/frame!) cfg)
+        (is (= [0 42] @seen))
+        (is (= 0 @updates))
+        (is (= {:n 42} @sut/state))
+        (sut/resume!)
+        (@(var sut/frame!) cfg)
+        (is (= [0 42 43] @seen))
+        (is (= 1 @updates))
+        (is (= {:n 43} @sut/state)))
+      (finally
+        (reset! sut/paused? old-paused)
+        (reset! sut/state old-state)))))
+
 (deftest every-lesson-frame-handles-f
   (let [toggles (atom 0)
+        old-paused @sut/paused?
         cfg {:background rl/RAYWHITE
              :update (fn [s _] s)
              :draw (fn [_] nil)
              :footer nil}]
-    (with-redefs [rl/get-frame-time (fn [] 0.016)
-                  rl/is-key-pressed (fn [_] true)
-                  rl/toggle-fullscreen #(swap! toggles inc)
-                  rl/begin-drawing (fn [] nil)
-                  rl/clear-background (fn [_] nil)
-                  rl/end-drawing (fn [] nil)]
-      (@#'sut/frame! cfg)
-      (is (= 1 @toggles)))))
+    (try
+      (reset! sut/paused? false)
+      (with-redefs [rl/get-frame-time (fn [] 0.016)
+                    rl/is-key-pressed (fn [key] (= rl/KEY-F key))
+                    rl/toggle-fullscreen #(swap! toggles inc)
+                    rl/begin-drawing (fn [] nil)
+                    rl/clear-background (fn [_] nil)
+                    rl/end-drawing (fn [] nil)]
+        (@(var sut/frame!) cfg)
+        (is (= 1 @toggles))
+        (is (false? @sut/paused?)))
+      (finally
+        (reset! sut/paused? old-paused)))))
 
 (deftest footer-advertises-fullscreen-key
-  (let [texts (atom [])]
-    (with-redefs [rl/get-frame-time (fn [] 0.016)
-                  rl/is-key-pressed (fn [_] false)
-                  sut/draw-centered-text! (fn [text _ _ _] (swap! texts conj text))
-                  rl/begin-drawing (fn [] nil)
-                  rl/clear-background (fn [_] nil)
-                  rl/end-drawing (fn [] nil)]
-      (@#'sut/frame! {:background rl/RAYWHITE
-                      :update (fn [s _] s)
-                      :draw (fn [_] nil)
-                      :footer "ESC: quit"})
-      (is (= ["ESC: quit   F: fullscreen"] @texts)))))
+  (let [texts (atom [])
+        old-paused @sut/paused?]
+    (try
+      (reset! sut/paused? false)
+      (with-redefs [rl/get-frame-time (fn [] 0.016)
+                    rl/is-key-pressed (fn [_] false)
+                    sut/draw-centered-text! (fn [text _ _ _] (swap! texts conj text))
+                    sut/draw-paused-banner! (fn [& _] nil)
+                    rl/begin-drawing (fn [] nil)
+                    rl/clear-background (fn [_] nil)
+                    rl/end-drawing (fn [] nil)]
+        (@(var sut/frame!) {:background rl/RAYWHITE
+                            :update (fn [s _] s)
+                            :draw (fn [_] nil)
+                            :footer "ESC: quit"})
+        (is (= ["ESC: quit   F: fullscreen   P: pause"] @texts)))
+      (finally
+        (reset! sut/paused? old-paused)))))
+
+(deftest footer-advertises-resume-while-paused
+  (let [texts (atom [])
+        old-paused @sut/paused?]
+    (try
+      (reset! sut/paused? true)
+      (with-redefs [rl/get-frame-time (fn [] 0.016)
+                    rl/is-key-pressed (fn [_] false)
+                    sut/draw-centered-text! (fn [text _ _ _] (swap! texts conj text))
+                    sut/draw-paused-banner! (fn [& _] nil)
+                    rl/begin-drawing (fn [] nil)
+                    rl/clear-background (fn [_] nil)
+                    rl/end-drawing (fn [] nil)]
+        (@(var sut/frame!) {:background rl/RAYWHITE
+                            :update (fn [s _] s)
+                            :draw (fn [_] nil)
+                            :footer "ESC: quit"})
+        (is (= ["ESC: quit   F: fullscreen   P: resume"] @texts)))
+      (finally
+        (reset! sut/paused? old-paused)))))
 
 (deftest viewport-fits-virtual-canvas-with-letterboxing
   (let [wide (viewport/compute 800 450 1920 1200)]

@@ -103,7 +103,7 @@ jolt -m l02-input        # 普通运行: 方向键移动, R 单次重置
 (l02-input/stop!)        ; 关窗口并 join 线程; 可重复调用
 
 (require '[lesson.runtime :as rt])
-(rt/status)              ; {:lesson :l02 :running true :state {...}}
+(rt/status)              ; {:lesson :l02 :running true :paused false :state {...}}
 #+end_src
 
 ~start!~ 不再阻塞 nREPL 请求线程; 不要在 REPL 里 deref 它返回的 future, 要停窗口就用 ~stop!~.
@@ -136,14 +136,53 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 (l02-input/start!)              ; 立即返回 future
 (l02-input/stop!)               ; 关窗, join, 可重复调用
 (require '[lesson.runtime :as rt])
-(rt/status)                     ; {:lesson :l02 :running true :state {...}}
+(rt/status)                     ; {:lesson :l02 :running true :paused false :state {...}}
 #+end_src
 
 也可以直接用 id 驱动: ~(rt/start! :l02)~ / ~(rt/stop!)~. ~jolt -m l02-input~ 仍可独立运行: 生成的 ~-main~ 只是 ~(rt/run-lesson! :l02)~.
 
 *实时改代码*: 帧循环每帧重新读一次 spec, 所以 ~C-c C-k~ 重载课程文件后, 新的 ~update!~ / ~draw!~ 立刻生效, 不用关窗重启; REPL 里对应 ~(require 'l02-input :reload)~.
 
-骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里还统一处理 ~F~ 键: 所有课都能切换全屏, 再按一次由 raylib 恢复原来的窗口位置和大小. 关键是每课仍然只按 spec 的虚拟分辨率 (默认 800x450) 画到一张 ~RenderTexture2D~, 骨架再用 ~DrawTexturePro~ 按当前窗口等比缩放、居中并留黑边贴到屏幕; ~lesson.viewport~ 同时把鼠标坐标反向映射回虚拟坐标, 所以画板光标和 HUD 不会缩在左上角. 页脚自动附上这个提示, 并按虚拟高度贴底. 帧循环里的异常会记进 ~(rt/status)~ 的 ~:error~ 字段并打印到控制台, 这样 ~stop!~ 不再悄悄吞掉绘制错误.
+骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里还统一处理 ~F~ 键: 所有课都能切换全屏, 再按一次由 raylib 恢复原来的窗口位置和大小. 关键是每课仍然只按 spec 的虚拟分辨率 (默认 800x450) 画到一张 ~RenderTexture2D~, 骨架再用 ~DrawTexturePro~ 按当前窗口等比缩放、居中并留黑边贴到屏幕; ~lesson.viewport~ 同时把鼠标坐标反向映射回虚拟坐标, 所以画板光标和 HUD 不会缩在左上角. 页脚自动附上 ~F: fullscreen~ / ~P: pause~ 提示, 并按虚拟高度贴底. 帧循环里的异常会记进 ~(rt/status)~ 的 ~:error~ 字段并打印到控制台, 这样 ~stop!~ 不再悄悄吞掉绘制错误.
+
+*** P 暂停: 用 nREPL 改状态再继续
+
+这是共用骨架最值得演示的一件事: 帧循环一直画, 但暂停时不再推进物理/输入/音效, 所以 REPL 对 ~rt/state~ 的修改下一帧就能看到, 而且不会被 ~update~ 覆盖.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] 'l02-input)
+(l02-input/start!)
+(rt/status)              ; => {:lesson :l02 :running true :paused false :state {:x 370.0 ...}}
+
+(rt/pause!)              ; 等价于在窗口按 P; 也可以直接按 P
+(rt/status)              ; => :paused true, 画面变暗并显示 PAUSED
+(swap! rt/state assoc :x 100.0 :resets 42) ; 下一帧方块跳到 x=100
+(rt/status)              ; => :state {:x 100.0 :resets 42 ...}
+
+(rt/resume!)             ; 或再按一次 P; 从刚改过的状态继续
+#+end_src
+
+其他课直接改对应字段即可, 例如 Flappy 的分数和位置:
+
+#+begin_src clojure
+(require 'l10-flappy)
+(rt/start! :l10)
+(rt/pause!)
+(swap! rt/state assoc :score 10 :y 120.0 :v 0.0)
+(rt/resume!)
+#+end_src
+
+坦克则改嵌套 map:
+
+#+begin_src clojure
+(require 'l11-tanks)
+(rt/start! :l11)
+(rt/pause!)
+(swap! rt/state update-in [:player :x] + 100.0)
+(rt/resume!)
+#+end_src
+
+~(rt/pause!)~ / ~(rt/resume!)~ 是 ~P~ 键的 REPL 版本, ~(rt/toggle-pause!)~ 是按键处理用的开关. 暂停期间 ~F~ 全屏、ESC 退出、鼠标位置读取照常工作; 只有 spec 的 ~:update~ 被跳过, 所以不会重复播音效, 也不会推进 ~:t~ / 分数. 帧循环用 ~compare-and-set!~ 提交更新: 若 REPL 恰好在 update 期间改了状态, REPL 的值优先, 不会被旧状态覆盖.
 
 ** 第三课: 接球, 碰撞与计分
 
@@ -353,7 +392,7 @@ jolt -m l12-models
 
 #+begin_src bash
 jolt -M:test
-# -> Ran 35 tests containing 176 assertions. 0 failures, 0 errors.
+# -> Ran 39 tests containing 197 assertions. 0 failures, 0 errors.
 clj-kondo --lint src lessons test
 # -> errors: 0, warnings: 0
 #+end_src
@@ -361,7 +400,7 @@ clj-kondo --lint src lessons test
 =test/= 里的 ~clojure.test~ 覆盖:
 
 - ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
-- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
+- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, P 键暂停 / REPL 改状态下一帧可见 / 恢复更新, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
 - ~lesson.helpers-test~: ~cell-rect~ / ~point-on-ray~ / ~rotate-point~ 纯函数, 音频波形长度/范围/确定性.
 - ~lesson.models-test~: 模型注册表完整, 海鸥翅膀角度周期性/确定性, 拼错模型名会报错, 展示课选择是纯函数.
 - ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负, 以及终局时音效事件只播一次（不会卡在 :won / :game-over? 里反复响）.
