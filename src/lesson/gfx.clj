@@ -2,6 +2,7 @@
   "Small drawing helpers shared by the grid games. Only `cell-rect` is pure;
    the `!` functions must run on the game thread, inside Begin/EndDrawing."
   (:require [jolt.ffi :as ffi]
+            [lesson.viewport :as viewport]
             [raylib.ffi :as rl]))
 
 (defn cell-rect
@@ -58,12 +59,14 @@
             (rl/draw-triangle a b tip color)))))))
 
 (defn mouse-pos
-  "GetMousePosition returns a Vector2 struct, so we pass our own storage."
+  "GetMousePosition returns a Vector2 struct in physical window pixels. Map it
+   back to the virtual canvas so painting and HUD cursors still line up when
+   fullscreen is scaled and letterboxed."
   []
   (ffi/with-layout [p rl/vector2-layout]
     (rl/get-mouse-position p)
-    {:x (ffi/read-field p rl/vector2-layout :x)
-     :y (ffi/read-field p rl/vector2-layout :y)}))
+    (viewport/to-virtual (ffi/read-field p rl/vector2-layout :x)
+                         (ffi/read-field p rl/vector2-layout :y))))
 
 (defn draw-centered!
   [text y size color]

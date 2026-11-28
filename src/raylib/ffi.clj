@@ -185,6 +185,61 @@
                         [:mipmaps :int] [:format :int]]]]
    :int :int :uint] :void)
 
+;; Render-to-texture: lessons draw into a fixed-size RenderTexture2D and the
+;; runtime stretches that texture onto the real window. raylib.h:
+;;   typedef struct RenderTexture2D {
+;;       unsigned int id;
+;;       Texture2D texture;   // colour attachment
+;;       Texture2D depth;     // depth attachment
+;;   } RenderTexture2D;       // 44 bytes
+;;
+;; LoadRenderTexture returns the struct by value, so Jolt wants a destination
+;; pointer as the first argument; Unload/BeginTextureMode take it by value.
+(def render-texture-layout
+  (ffi/layout [:struct [[:id :uint]
+                        [:texture [:struct [[:id :uint] [:width :int]
+                                            [:height :int] [:mipmaps :int]
+                                            [:format :int]]]]
+                        [:depth [:struct [[:id :uint] [:width :int]
+                                          [:height :int] [:mipmaps :int]
+                                          [:format :int]]]]]]))
+
+(ffi/defcfn load-render-texture "LoadRenderTexture" [:int :int]
+  [:by-value [:struct [[:id :uint]
+                       [:texture [:struct [[:id :uint] [:width :int]
+                                           [:height :int] [:mipmaps :int]
+                                           [:format :int]]]]
+                       [:depth [:struct [[:id :uint] [:width :int]
+                                         [:height :int] [:mipmaps :int]
+                                         [:format :int]]]]]]])
+(ffi/defcfn unload-render-texture "UnloadRenderTexture"
+  [[:by-value [:struct [[:id :uint]
+                        [:texture [:struct [[:id :uint] [:width :int]
+                                            [:height :int] [:mipmaps :int]
+                                            [:format :int]]]]
+                        [:depth [:struct [[:id :uint] [:width :int]
+                                          [:height :int] [:mipmaps :int]
+                                          [:format :int]]]]]]]] :void)
+(ffi/defcfn begin-texture-mode "BeginTextureMode"
+  [[:by-value [:struct [[:id :uint]
+                        [:texture [:struct [[:id :uint] [:width :int]
+                                            [:height :int] [:mipmaps :int]
+                                            [:format :int]]]]
+                        [:depth [:struct [[:id :uint] [:width :int]
+                                          [:height :int] [:mipmaps :int]
+                                          [:format :int]]]]]]]] :void)
+(ffi/defcfn end-texture-mode "EndTextureMode" [] :void)
+
+;; DrawTexturePro is the only DrawTexture* call that scales. Source/dest are
+;; Rectangles, origin is a Vector2, rotation is a C float, tint a packed Color.
+(ffi/defcfn draw-texture-pro "DrawTexturePro"
+  [[:by-value [:struct [[:id :uint] [:width :int] [:height :int]
+                        [:mipmaps :int] [:format :int]]]]
+   [:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   :float :uint] :void)
+
 ;; ---------------------------------------------------------------------------
 ;; Audio (raudio)
 ;;

@@ -141,7 +141,7 @@ raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和�
 
 *实时改代码*: 帧循环每帧重新读一次 spec, 所以 ~C-c C-k~ 重载课程文件后, 新的 ~update!~ / ~draw!~ 立刻生效, 不用关窗重启; REPL 里对应 ~(require 'l02-input :reload)~.
 
-骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里的异常会记进 ~(rt/status)~ 的 ~:error~ 字段并打印到控制台, 这样 ~stop!~ 不再悄悄吞掉绘制错误.
+骨架还统一处理了以前每课各写一遍的事: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里还统一处理 ~F~ 键: 所有课都能切换全屏, 再按一次由 raylib 恢复原来的窗口位置和大小. 关键是每课仍然只按 spec 的虚拟分辨率 (默认 800x450) 画到一张 ~RenderTexture2D~, 骨架再用 ~DrawTexturePro~ 按当前窗口等比缩放、居中并留黑边贴到屏幕; ~lesson.viewport~ 同时把鼠标坐标反向映射回虚拟坐标, 所以画板光标和 HUD 不会缩在左上角. 页脚自动附上这个提示, 并按虚拟高度贴底. 帧循环里的异常会记进 ~(rt/status)~ 的 ~:error~ 字段并打印到控制台, 这样 ~stop!~ 不再悄悄吞掉绘制错误.
 
 ** 第三课: 接球, 碰撞与计分
 
@@ -247,7 +247,7 @@ jolt -m l06-sound
 jolt -m l07-paint
 #+end_src
 
-按住左键画线, 滚轮改笔刷粗细, 数字键 1..6 换颜色, ~C~ 清空, ~F~ 全屏切换, ~S~ 把当前帧存成 =paint.png=. 这一课把 raylib 的输入面从键盘扩到鼠标和窗口:
+按住左键画线, 滚轮改笔刷粗细, 数字键 1..6 换颜色, ~C~ 清空, ~F~ 全屏切换 (骨架统一处理, 画面等比放大且鼠标坐标同步映射), ~S~ 把当前帧存成 =paint.png=. 这一课把 raylib 的输入面从键盘扩到鼠标和窗口:
 
 - ~GetMousePosition~ 返回 ~Vector2~ 结构体, 目标指针仍是第一个 Jolt 参数; ~lesson.gfx/mouse-pos~ 把它包成普通 map.
 - ~IsMouseButtonDown~ / ~IsMouseButtonPressed~ / ~GetMouseWheelMove~ 补齐鼠标状态, ~DrawLineEx~ 的 ~:float~ thickness 用笔刷大小.
@@ -321,7 +321,7 @@ jolt -m l11-tanks
 
 #+begin_src bash
 jolt -M:test
-# -> Ran 18 tests containing 119 assertions. 0 failures, 0 errors.
+# -> Ran 25 tests containing 137 assertions. 0 failures, 0 errors.
 clj-kondo --lint src lessons test
 # -> errors: 0, warnings: 0
 #+end_src
@@ -329,7 +329,7 @@ clj-kondo --lint src lessons test
 =test/= 里的 ~clojure.test~ 覆盖:
 
 - ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
-- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 是非阻塞快照.
+- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
 - ~lesson.helpers-test~: ~cell-rect~ 纯函数, 音频波形长度/范围/确定性.
 - ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负.
 

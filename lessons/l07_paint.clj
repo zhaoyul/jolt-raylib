@@ -47,7 +47,6 @@
         color (or chosen (:color s))
         s (assoc s :size size :color color)
         s (if (rl/is-key-pressed rl/KEY-C) (assoc s :strokes [] :last nil) s)
-        s (if (rl/is-key-pressed rl/KEY-F) (do (rl/toggle-fullscreen) s) s)
         s (if (rl/is-key-pressed rl/KEY-S)
             (do (rl/take-screenshot "paint.png") s)
             s)]
@@ -86,4 +85,4 @@
    :initial-state initial-state
    :update update-state!
    :draw draw!
-   :footer "drag: paint   wheel: size   1-6: color   C: clear   F: fullscreen   S: screenshot"})
+   :footer "drag: paint   wheel: size   1-6: color   C: clear   S: screenshot"})

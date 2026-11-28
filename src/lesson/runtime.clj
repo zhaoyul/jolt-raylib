@@ -18,8 +18,13 @@
     (rt/stop!)            ; or (l02-input/stop!)
 
   `jolt -m lNN-xxx` calls the generated -main, which blocks until the window
-  closes and then exits. ESC / the close button now quits every lesson."
-  (:require [raylib.ffi :as rl]))
+  closes and then exits. ESC / the close button quits every lesson. F toggles
+  fullscreen everywhere: lessons keep drawing at their virtual resolution into
+  a render texture, and the runtime scales it to fit the real window with a
+  uniform, letterboxed transform; mouse input is mapped back the same way."
+  (:require [jolt.ffi :as ffi]
+            [lesson.viewport :as viewport]
+            [raylib.ffi :as rl]))
 
 ;; ---------------------------------------------------------------------------
 ;; Lesson registry
@@ -60,6 +65,7 @@
 (defonce game-thread (atom nil))
 (defonce current-id (atom nil))
 (defonce last-error (atom nil))
+(defonce render-target (atom nil))
 
 (defn status
   "REPL-friendly snapshot. Never deref game-thread here: that would block."
@@ -79,15 +85,100 @@
                   size
                   color)))
 
+(defn handle-fullscreen-key!
+  "Global key shared by every lesson: F toggles fullscreen. raylib restores the
+   window's previous size and position when toggling back; the render-target
+   blit below adapts to the new size on the next frame."
+  []
+  (when (rl/is-key-pressed rl/KEY-F)
+    (rl/toggle-fullscreen)))
+
+(defn- setup-render-target!
+  "Allocate the RenderTexture2D once the window (and its GL context) exists."
+  [width height]
+  (let [rt (ffi/alloc rl/render-texture-layout)]
+    (rl/load-render-texture rt (int width) (int height))
+    (reset! render-target rt)
+    rt))
+
+(defn- teardown-render-target!
+  "Release the GPU target and our struct storage before the window closes."
+  []
+  (when-let [rt @render-target]
+    (try (rl/unload-render-texture rt) (catch Throwable _ nil))
+    (try (ffi/free rt) (catch Throwable _ nil))
+    (reset! render-target nil))
+  :released)
+
+(defn- draw-scaled!
+  "Blit the virtual canvas to the physical window, centred with black bars."
+  [rt virtual-width virtual-height]
+  (let [{:keys [scale offset-x offset-y]} @viewport/view
+        tex-id (ffi/read-field rt rl/render-texture-layout [:texture :id])
+        tex-width (ffi/read-field rt rl/render-texture-layout [:texture :width])
+        tex-height (ffi/read-field rt rl/render-texture-layout [:texture :height])
+        mipmaps (ffi/read-field rt rl/render-texture-layout [:texture :mipmaps])
+        format (ffi/read-field rt rl/render-texture-layout [:texture :format])
+        dest-width (* virtual-width scale)
+        dest-height (* virtual-height scale)]
+    (ffi/with-layout [tex rl/texture-layout]
+      (ffi/write-field tex rl/texture-layout :id tex-id)
+      (ffi/write-field tex rl/texture-layout :width tex-width)
+      (ffi/write-field tex rl/texture-layout :height tex-height)
+      (ffi/write-field tex rl/texture-layout :mipmaps mipmaps)
+      (ffi/write-field tex rl/texture-layout :format format)
+      (ffi/with-layout [src rl/rectangle-layout]
+        ;; raylib render textures have a bottom-left GL origin; a negative
+        ;; source height makes DrawTexturePro flip them upright.
+        (ffi/write-field src rl/rectangle-layout :x (float 0.0))
+        (ffi/write-field src rl/rectangle-layout :y (float 0.0))
+        (ffi/write-field src rl/rectangle-layout :width (float tex-width))
+        (ffi/write-field src rl/rectangle-layout :height (float (- tex-height)))
+        (ffi/with-layout [dst rl/rectangle-layout]
+          (ffi/write-field dst rl/rectangle-layout :x (float offset-x))
+          (ffi/write-field dst rl/rectangle-layout :y (float offset-y))
+          (ffi/write-field dst rl/rectangle-layout :width (float dest-width))
+          (ffi/write-field dst rl/rectangle-layout :height (float dest-height))
+          (ffi/with-layout [origin rl/vector2-layout]
+            (ffi/write-field origin rl/vector2-layout :x (float 0.0))
+            (ffi/write-field origin rl/vector2-layout :y (float 0.0))
+            (rl/draw-texture-pro tex src dst origin (float 0.0) rl/WHITE)))))))
+
+(defn- draw-virtual-frame!
+  "Run a lesson's draw code with get-screen-* reporting the virtual canvas,
+   even though the real window may be fullscreen. Includes the shared footer."
+  [cfg state]
+  (let [width (get cfg :width 800)
+        height (get cfg :height 450)]
+    (with-redefs [rl/get-screen-width (fn [] width)
+                  rl/get-screen-height (fn [] height)]
+      ((:draw cfg) state)
+      (when-let [footer (:footer cfg)]
+        (draw-centered-text! (str footer "   F: fullscreen")
+                             (- height 28) 16 rl/GRAY)))))
+
 (defn- frame! [cfg]
-  (let [dt (double (rl/get-frame-time))
+  (handle-fullscreen-key!)
+  (let [width (get cfg :width 800)
+        height (get cfg :height 450)
+        dt (double (rl/get-frame-time))
         s ((:update cfg) @state dt)]
+    (viewport/update! width height
+                      (rl/get-screen-width) (rl/get-screen-height))
     (reset! state s)
     (rl/begin-drawing)
-    (rl/clear-background (:background cfg))
-    ((:draw cfg) s)
-    (when-let [footer (:footer cfg)]
-      (draw-centered-text! footer (- (:height cfg) 28) 16 rl/GRAY))
+    (if-let [rt @render-target]
+      (do
+        (rl/begin-texture-mode rt)
+        (rl/clear-background (:background cfg))
+        (draw-virtual-frame! cfg s)
+        (rl/end-texture-mode)
+        (rl/clear-background rl/BLACK)
+        (draw-scaled! rt width height))
+      ;; No GL target (tests, or a failed setup): draw straight to the window.
+      (do
+        (rl/clear-background (:background cfg))
+        (draw-virtual-frame! cfg s)))
     (rl/end-drawing)))
 
 (defn start!
@@ -99,6 +190,7 @@
     (throw (ex-info "Unknown lesson id" {:id id :known (keys @specs)})))
   (when (compare-and-set! running? false true)
     (reset! last-error nil)
+    (reset! render-target nil)
     (let [{:keys [title width height fps setup teardown]} (spec id)
           opened? (atom false)
           resource (atom ::no-resource)]
@@ -116,6 +208,7 @@
                   (reset! opened? true)
                   (rl/set-target-fps fps)
                   ;; GPU resources need a live window; release them before it closes.
+                  (setup-render-target! width height)
                   (reset! resource (setup))
                   ;; ESC / close button ends the loop too, not just stop!.
                   (while (and @running? (not (rl/window-should-close)))
@@ -124,6 +217,7 @@
                     (reset! last-error t)
                     (println "Lesson runtime error:" t))
                   (finally
+                    (teardown-render-target!)
                     (when-not (= ::no-resource @resource)
                       (try (teardown @resource) (catch Throwable _ nil)))
                     (when @opened?
