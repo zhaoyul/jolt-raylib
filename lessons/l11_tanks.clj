@@ -9,6 +9,7 @@
     (l11-tanks/stop!)
     (l11-tanks/step-world l11-tanks/initial-state 0.016 {:dx 1 :dy 0})"
   (:require [lesson.gfx :as gfx]
+            [lesson.models :as models]
             [lesson.sfx :as sfx]
             [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
@@ -175,12 +176,14 @@
       ;; :event here would replay the same sound on every later frame.
       (assoc next-state :event nil))))
 
+;; Presentation knob only: (reset! l11-tanks/tank-model :tank-simple) brings
+;; back the original rectangle-and-arrow tank. Game rules never read this.
+(defonce tank-model (atom :tank-detail))
+
 (defn draw-tank!
   [tank color]
-  (let [{:keys [x y angle]} tank]
-    (rl/draw-rectangle (int (- x 16)) (int (- y 12)) 32 24 color)
-    (rl/draw-circle (int x) (int y) (float 8) rl/DARKGRAY)
-    (gfx/draw-arrow! x y angle 30.0 rl/BLACK)))
+  (models/draw! @tank-model
+                (assoc (select-keys tank [:x :y :angle]) :color color)))
 
 (defn draw!
   [{:keys [player enemies bullets walls score lives status]}]

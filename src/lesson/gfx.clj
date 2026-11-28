@@ -35,28 +35,105 @@
     (let [{:keys [x y w h]} (cell-rect c r cell ox oy)]
       (rl/draw-rectangle (inc x) (inc y) (- w 2) (- h 2) color))))
 
+(defn point-on-ray
+  "Pure: the end of a ray from [x y], `len` pixels at `angle` degrees.
+   0 degrees points right, matching raylib's screen coordinates."
+  [x y angle len]
+  (let [rad (/ (* (double angle) Math/PI) 180.0)]
+    [(+ (double x) (* (double len) (Math/cos rad)))
+     (+ (double y) (* (double len) (Math/sin rad)))]))
+
+(defn draw-triangle!
+  "Filled triangle from three plain [x y] points. The Vector2 structs stay in
+   this one place so callers never see `ffi/with-layout`."
+  [[ax ay] [bx by] [cx cy] color]
+  (ffi/with-layout [a rl/vector2-layout]
+    (ffi/with-layout [b rl/vector2-layout]
+      (ffi/with-layout [c rl/vector2-layout]
+        (ffi/write-field a rl/vector2-layout :x (float ax))
+        (ffi/write-field a rl/vector2-layout :y (float ay))
+        (ffi/write-field b rl/vector2-layout :x (float bx))
+        (ffi/write-field b rl/vector2-layout :y (float by))
+        (ffi/write-field c rl/vector2-layout :x (float cx))
+        (ffi/write-field c rl/vector2-layout :y (float cy))
+        (rl/draw-triangle a b c color)))))
+
+(defn draw-segment!
+  "Float line with an explicit thickness: DrawLineEx instead of DrawLine."
+  [[ax ay] [bx by] thickness color]
+  (ffi/with-layout [a rl/vector2-layout]
+    (ffi/with-layout [b rl/vector2-layout]
+      (ffi/write-field a rl/vector2-layout :x (float ax))
+      (ffi/write-field a rl/vector2-layout :y (float ay))
+      (ffi/write-field b rl/vector2-layout :x (float bx))
+      (ffi/write-field b rl/vector2-layout :y (float by))
+      (rl/draw-line-ex a b (float thickness) color))))
+
+(defn draw-rotated-rect!
+  "Rectangle centred at [x y], optionally shifted by `offset`, rotated
+   `angle` degrees around `pivot`. `pivot` is relative to the rectangle's
+   top-left and defaults to its centre; `offset` lets a barrel extend from
+   [x y] while still pivoting there."
+  [{:keys [x y w h angle color pivot offset]}]
+  (let [[ox oy] (or offset [0.0 0.0])
+        [px py] (or pivot [(/ (double w) 2.0) (/ (double h) 2.0)])
+        cx (+ (double x) (double ox))
+        cy (+ (double y) (double oy))]
+    (ffi/with-layout [rec rl/rectangle-layout]
+      (ffi/with-layout [origin rl/vector2-layout]
+        (ffi/write-field rec rl/rectangle-layout :x (float (- cx (/ w 2.0))))
+        (ffi/write-field rec rl/rectangle-layout :y (float (- cy (/ h 2.0))))
+        (ffi/write-field rec rl/rectangle-layout :width (float w))
+        (ffi/write-field rec rl/rectangle-layout :height (float h))
+        (ffi/write-field origin rl/vector2-layout :x (float px))
+        (ffi/write-field origin rl/vector2-layout :y (float py))
+        (rl/draw-rectangle-pro rec origin (float angle) color)))))
+
+(defn rotate-point
+  "Pure: rotate a local offset [lx ly] by degrees, then add to [x y].
+   This lets a model describe its parts in its own coordinates (forward = +x)
+   and still draw them at any angle."
+  [x y angle [lx ly]]
+  (let [rad (/ (* (double angle) Math/PI) 180.0)
+        c (Math/cos rad)
+        s (Math/sin rad)]
+    [(+ (double x) (- (* (double lx) c) (* (double ly) s)))
+     (+ (double y) (* (double lx) s) (* (double ly) c))]))
+
+(defn draw-rounded-box!
+  "Rotated rectangle with soft corners. DrawRectangleRounded is axis-aligned,
+   so we overlap two rotated rectangles and add a disc at each corner. The
+   helper keeps that trick out of the models."
+  [{:keys [x y w h angle radius color]}]
+  (let [r (min (double (or radius 0.0)) (/ (double w) 2.0) (/ (double h) 2.0))
+        hw (- (/ (double w) 2.0) r)
+        hh (- (/ (double h) 2.0) r)]
+    (draw-rotated-rect! {:x x :y y :w (- w (* 2.0 r)) :h h :angle angle :color color})
+    (draw-rotated-rect! {:x x :y y :w w :h (- h (* 2.0 r)) :angle angle :color color})
+    (doseq [[lx ly] [[(- hw) (- hh)] [hw (- hh)] [(- hw) hh] [hw hh]]]
+      (let [[px py] (rotate-point x y angle [lx ly])]
+        (rl/draw-circle (int px) (int py) (float r) color)))))
+
+(defn draw-ring!
+  "Ring around [x y]; angles are degrees, 0..360 gives a full outline."
+  [{:keys [x y inner outer start end segments color]}]
+  (ffi/with-layout [c rl/vector2-layout]
+    (ffi/write-field c rl/vector2-layout :x (float x))
+    (ffi/write-field c rl/vector2-layout :y (float y))
+    (rl/draw-ring c (float inner) (float outer)
+                  (float start) (float end) (int segments) color)))
+
 (defn draw-arrow!
-  "Line plus triangular head, used by the tank. `angle` is degrees, 0 = right."
+  "Line plus triangular head, used by the simple tank. `angle` is degrees,
+   0 = right. Built from the three helpers above to show how they compose."
   [x y angle len color]
-  (let [rad (/ (* angle Math/PI) 180.0)
-        ex (+ x (* len (Math/cos rad)))
-        ey (+ y (* len (Math/sin rad)))
+  (let [rad (/ (* (double angle) Math/PI) 180.0)
+        [ex ey] (point-on-ray x y angle len)
         back (fn [offset]
                [(float (- ex (* 12.0 (Math/cos (+ rad offset)))))
                 (float (- ey (* 12.0 (Math/sin (+ rad offset)))))])]
-    (rl/draw-line (int x) (int y) (int ex) (int ey) color)
-    (ffi/with-layout [a rl/vector2-layout]
-      (ffi/with-layout [b rl/vector2-layout]
-        (ffi/with-layout [tip rl/vector2-layout]
-          (let [[ax ay] (back 0.55)
-                [bx by] (back -0.55)]
-            (ffi/write-field a rl/vector2-layout :x ax)
-            (ffi/write-field a rl/vector2-layout :y ay)
-            (ffi/write-field b rl/vector2-layout :x bx)
-            (ffi/write-field b rl/vector2-layout :y by)
-            (ffi/write-field tip rl/vector2-layout :x (float ex))
-            (ffi/write-field tip rl/vector2-layout :y (float ey))
-            (rl/draw-triangle a b tip color)))))))
+    (draw-segment! [x y] [ex ey] 1.0 color)
+    (draw-triangle! (back 0.55) (back -0.55) [ex ey] color)))
 
 (defn mouse-pos
   "GetMousePosition returns a Vector2 struct in physical window pixels. Map it

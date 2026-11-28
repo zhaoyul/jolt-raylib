@@ -3,6 +3,7 @@
   (:require [clojure.test :as t]
             games-test
             lesson.helpers-test
+            lesson.models-test
             lesson.runtime-test
             raylib.ffi-test))
 
@@ -11,5 +12,6 @@
                               'raylib.ffi-test
                               'lesson.runtime-test
                               'lesson.helpers-test
-                              'games-test)]
+                              'lesson.models-test
+                               'games-test)]
     (System/exit (if (zero? (+ fail error)) 0 1))))

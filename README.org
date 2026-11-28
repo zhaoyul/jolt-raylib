@@ -29,7 +29,8 @@ jolt-raylib/
 ├── deps.edn               # :paths + :jolt/native (动态库 + 静态归档)
 ├── src/raylib/ffi.clj     # 手写的 FFI 绑定层 (随课程扩充)
 ├── src/lesson/runtime.clj # 所有课共用的 nREPL 骨架: 窗口/线程/帧循环/状态
-├── src/lesson/gfx.clj     # 共用的网格/画线/文字绘图助手
+├── src/lesson/gfx.clj     # 共用的网格/画线/三角形/旋转矩形助手
+├── src/lesson/models.clj  # 可替换的鸟/坦克模型 + 注册表 (纯数据 ctx -> 绘图)
 ├── src/lesson/sfx.clj     # 共用的程序化音效 + 音频资源生命周期
 ├── lessons/               # 每课只写差异: state / update / draw + deflesson
 ├── test/                  # clojure.test 单元测试 + 一条命令的 runner
@@ -61,8 +62,9 @@ bash scripts/build-raylib.sh
 | L07 ✅ | 鼠标画板: 输入, 窗口状态, 线条         | ~GetMousePosition~ 结构体返回, ~DrawLineEx~, ~:float~ 笔刷, 全屏 / 截图                 |
 | L08 ✅ | 贪吃蛇                              | 纯网格状态机, 可注入 rng, 食物/撞墙/成长全部可单测                                  |
 | L09 ✅ | 俄罗斯方块                           | 7-bag 随机, 旋转与踢墙, 消行计分, 硬降                                               |
-| L10 ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ 画鸟                                            |
-| L11 ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态                                              |
+| L10 ✅ | Flappy Bird                        | 重力/冲量, 管道生成与碰撞, ~DrawPoly~ / 可替换鸟模型                                  |
+| L11 ✅ | 坦克大战                             | 网格墙, 子弹, 敌人追击 AI, 生命/胜负状态, 可替换坦克模型                              |
+| L12 ✅ | 模型展示课                           | 一函数一模型, map 当参数, 查表分发, ~DrawRectanglePro~ / ~DrawEllipse~                |
 
 每完成一课, 就在 =lessons/= 加一个文件: 用 ~runtime/deflesson~ 注册一个 spec, 只写这一课的状态, 更新和绘制; 然后在这个表里打勾. 共用骨架见下文中的 "共用运行骨架".
 
@@ -302,7 +304,14 @@ jolt -m l10-flappy
 (l10-flappy/pipe-hit? 100 {:x 100 :gap 180})
 #+end_src
 
-画鸟用 ~DrawPoly~: 传一个 ~Vector2~ 中心 + 边数 + 半径 + 旋转角, 又一个 ~[:by-value ...]~ 结构体参数.
+鸟的画法已抽到 =src/lesson/models.clj=: ~:bird-ball~ 是原来的 ~DrawPoly~ 多边形, ~:bird-gull~ 是一只灰背白腹、深色翼尖、橙色喙的海鸥 —— 身体用 ~DrawEllipse~ 叠出层次, 翅膀是随相位扇动的锥形三角形, 还有尾羽和眼睛. 翅膀由游戏已有的 ~:t~ 相位驱动, 游戏状态里不增加动画字段. 模型只接收一个普通 map, raylib 的结构体样板藏在 gfx 助手里.
+
+REPL 里可以随时换模型, 物理和碰撞完全不受影响:
+
+#+begin_src clojure
+(reset! l10-flappy/bird-model :bird-ball)  ; 换回旧的多边形鸟
+(reset! l10-flappy/bird-model :bird-gull)
+#+end_src
 
 ** 第十一课: 坦克大战
 
@@ -315,13 +324,36 @@ jolt -m l11-tanks
 - ~walls~ 是可破坏的格子集合, ~wall-at?~ 把世界坐标映射到格子, ~move-tank~ 逐轴移动所以能贴墙滑行.
 - ~fire~ / ~advance-bullets~ / ~hit-tank?~ 是纯函数; 子弹打墙会移除墙, 打敌人得分, 打玩家扣命.
 - ~enemy-step~ 是沿主轴追击的简单 AI, 带开火冷却; ~step-world~ 汇总出 ~:won~ / ~:lost~ 状态.
-- ~gfx/draw-arrow!~ 用 ~DrawLine~ + ~DrawTriangle~ 画炮管, 复习 ~Vector2~ 按值传递.
+- 坦克外形也走同一套模型层: ~:tank-simple~ 是原来的矩形 + 圆 + ~gfx/draw-arrow!~, ~:tank-detail~ 用局部坐标画出五个负重轮的圆角履带、带斜前装甲的车体、圆形炮塔/舱盖、带炮口制退器的炮管和天线, 再整体按 ~:angle~ 旋转, 所以 ~:angle~ 的含义和纯逻辑里完全一致.
+
+REPL 里换模型:
+
+#+begin_src clojure
+(reset! l11-tanks/tank-model :tank-simple)
+(reset! l11-tanks/tank-model :tank-detail)
+#+end_src
+
+** 第十二课: 模型展示课
+
+#+begin_src bash
+jolt -m l12-models
+#+end_src
+
+这是前面抽象的可执行说明书, 也是单独调试某个组件的抓手: 上半屏按四个相位画出海鸥的扇翅, 下半屏按 0/45/90/180 度画出坦克, 右侧放大显示当前选中的模型. 展示课用深色背景, 白色海鸥和蓝色坦克都看得清. ~1~/~2~ 换鸟模型, ~3~/~4~ 换坦克模型, ~F~ 仍然全屏.
+
+=src/lesson/models.clj= 的设计刻意保持很小:
+
+- 一个模型就是 ~(fn [ctx] ...)~, ~ctx~ 是普通 map (~:x~ / ~:y~ / ~:angle~ 或 ~:phase~ / ~:scale~ / ~:color~); 不用新类型, 不用 protocol.
+- ~models~ 是一个 keyword -> 函数的 map, ~models/draw!~ 只做查表调用; 拼错名字会带可用列表报错, 不会静默画错.
+- ~:phase~ 由游戏的 ~:t~ 传入, 翅膀角度由纯函数 ~gull-wing-angle~ 算出来. 模型不存状态, 所以 ~step-world~ 仍是纯函数, 同一个模型也能放进展示课.
+- ~lesson.gfx~ 里的 ~draw-triangle!~ / ~draw-segment!~ / ~draw-rotated-rect!~ / ~draw-rounded-box!~ / ~draw-ring!~ / ~point-on-ray~ / ~rotate-point~ 把 ~ffi/with-layout~ 收在一处: 模型代码读起来是画什么, 而不是怎么传 ~Vector2~.
+- L10 / L11 用 ~defonce~ atom 存 ~bird-model~ / ~tank-model~: 这是表现层的旋钮, 不该污染游戏 state, 但 REPL 里 ~reset!~ 立刻生效.
 
 ** 单元测试与调试
 
 #+begin_src bash
 jolt -M:test
-# -> Ran 29 tests containing 150 assertions. 0 failures, 0 errors.
+# -> Ran 35 tests containing 176 assertions. 0 failures, 0 errors.
 clj-kondo --lint src lessons test
 # -> errors: 0, warnings: 0
 #+end_src
@@ -330,12 +362,13 @@ clj-kondo --lint src lessons test
 
 - ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
 - ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
-- ~lesson.helpers-test~: ~cell-rect~ 纯函数, 音频波形长度/范围/确定性.
+- ~lesson.helpers-test~: ~cell-rect~ / ~point-on-ray~ / ~rotate-point~ 纯函数, 音频波形长度/范围/确定性.
+- ~lesson.models-test~: 模型注册表完整, 海鸥翅膀角度周期性/确定性, 拼错模型名会报错, 展示课选择是纯函数.
 - ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负, 以及终局时音效事件只播一次（不会卡在 :won / :game-over? 里反复响）.
 
 ~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
 
-调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l11)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转.
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试是依次 ~(rt/start! :l01)~ ... ~(rt/start! :l12)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转.
 
 ** 发布可执行文件
 

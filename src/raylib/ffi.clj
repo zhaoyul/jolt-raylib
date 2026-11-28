@@ -54,6 +54,11 @@
 (def KEY-P 80)
 (def KEY-C 67)
 (def KEY-F 70)
+;; Digit row, used by the model gallery to pick a variant.
+(def KEY-ONE 49)
+(def KEY-TWO 50)
+(def KEY-THREE 51)
+(def KEY-FOUR 52)
 (def KEY-SPACE-KEY KEY-SPACE)
 
 ;; Mouse buttons and wheel, used by the drawing and editor-style lessons.
@@ -93,7 +98,27 @@
    [:by-value [:struct [[:x :float] [:y :float]]]]
    :float :uint] :void)
 (ffi/defcfn draw-rectangle-lines "DrawRectangleLines" [:int :int :int :int :uint] :void)
+;; Rotated rectangle: rec + origin (relative to rec's top-left) + degrees + tint.
+(ffi/defcfn draw-rectangle-pro "DrawRectanglePro"
+  [[:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   [:by-value [:struct [[:x :float] [:y :float]]]]
+   :float :uint] :void)
+;; Rounded rectangle: rec + roundness (0..1) + segments + tint.
+(ffi/defcfn draw-rectangle-rounded "DrawRectangleRounded"
+  [[:by-value [:struct [[:x :float] [:y :float] [:width :float] [:height :float]]]]
+   :float :int :uint] :void)
 (ffi/defcfn draw-circle-lines "DrawCircleLines" [:int :int :float :uint] :void)
+;; Ring: centre + inner/outer radii + start/end degrees + segments + tint.
+(ffi/defcfn draw-ring "DrawRing"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   :float :float :float :float :int :uint] :void)
+(ffi/defcfn draw-circle-sector "DrawCircleSector"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   :float :float :float :int :uint] :void)
+;; Ellipses give the gull a body that is not just a circle.
+(ffi/defcfn draw-ellipse "DrawEllipse" [:float :float :float :float :uint] :void)
+(ffi/defcfn draw-ellipse-lines "DrawEllipseLines"
+  [:float :float :float :float :uint] :void)
 (ffi/defcfn draw-triangle "DrawTriangle"
   [[:by-value [:struct [[:x :float] [:y :float]]]]
    [:by-value [:struct [[:x :float] [:y :float]]]]

@@ -9,6 +9,29 @@
   (testing "same input, same output"
     (is (= (gfx/cell-rect 3 4 32 10 20) (gfx/cell-rect 3 4 32 10 20)))))
 
+(deftest rotate-point-is-pure
+  (testing "0 degrees keeps local offsets, 90 degrees spins them"
+    (is (= [5.0 6.0] (gfx/rotate-point 0.0 0.0 0.0 [5.0 6.0])))
+    (let [[x y] (gfx/rotate-point 0.0 0.0 90.0 [10.0 0.0])]
+      (is (< (Math/abs x) 1e-9))
+      (is (< (Math/abs (- y 10.0)) 1e-9))))
+  (testing "offset is added after rotation"
+    (let [[x y] (gfx/rotate-point 100.0 200.0 90.0 [10.0 0.0])]
+      (is (< (Math/abs (- x 100.0)) 1e-9))
+      (is (< (Math/abs (- y 210.0)) 1e-9)))))
+
+(deftest point-on-ray-is-pure
+  (testing "0 degrees points right, 90 degrees points down"
+    (let [[x1 y1] (gfx/point-on-ray 0.0 0.0 0.0 10.0)
+          [x2 y2] (gfx/point-on-ray 0.0 0.0 90.0 10.0)]
+      (is (< (Math/abs (- x1 10.0)) 1e-9))
+      (is (< (Math/abs y1) 1e-9))
+      (is (< (Math/abs x2) 1e-9))
+      (is (< (Math/abs (- y2 10.0)) 1e-9))))
+  (testing "same input, same output"
+    (is (= (gfx/point-on-ray 5.0 6.0 45.0 20.0)
+           (gfx/point-on-ray 5.0 6.0 45.0 20.0)))))
+
 (deftest tone-samples
   (testing "length and bounds"
     (let [s (sfx/tone-samples 440 0.05 :flat)]

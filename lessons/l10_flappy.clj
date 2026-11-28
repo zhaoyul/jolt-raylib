@@ -8,8 +8,8 @@
     (l10-flappy/start!)     ; future returns immediately
     (l10-flappy/stop!)
     (l10-flappy/step-world l10-flappy/initial-state 0.016 true 0.5)"
-  (:require [jolt.ffi :as ffi]
-            [lesson.gfx :as gfx]
+  (:require [lesson.gfx :as gfx]
+            [lesson.models :as models]
             [lesson.sfx :as sfx]
             [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
@@ -108,19 +108,23 @@
     (rl/draw-rectangle-lines x (+ (:gap pipe) gap-h) (int pipe-w)
                              (- ground-y (:gap pipe) gap-h) rl/DARKGRAY)))
 
+;; A presentation knob, not game state: swap the bird without touching physics.
+;; (reset! l10-flappy/bird-model :bird-ball) restores the original polygon.
+(defonce bird-model (atom :bird-gull))
+
 (defn draw-bird!
-  [y]
-  (ffi/with-layout [p rl/vector2-layout]
-    (ffi/write-field p rl/vector2-layout :x (float bird-x))
-    (ffi/write-field p rl/vector2-layout :y (float y))
-    (rl/draw-poly p 7 (float bird-r) 15.0 rl/YELLOW)))
+  [y t]
+  ;; No :color here: the ball keeps its yellow default, the gull uses its own
+  ;; grey/white palette. Adding :color would tint both models identically.
+  (models/draw! @bird-model
+                {:x bird-x :y y :phase t :radius bird-r}))
 
 (defn draw!
-  [{:keys [y pipes score game-over?]}]
+  [{:keys [y pipes score game-over? t]}]
   (rl/clear-background rl/SKYBLUE)
   (doseq [p pipes] (draw-pipe! p))
   (rl/draw-rectangle 0 ground-y 800 (- 450 ground-y) (rl/rgba 145 120 70 255))
-  (draw-bird! y)
+  (draw-bird! y t)
   (rl/draw-text (str "score " score) 20 20 28 rl/DARKGRAY)
   (when game-over?
     (gfx/draw-centered! "GAME OVER - press R" 200 30 rl/RED)))
@@ -139,4 +143,5 @@
 (comment
   (start!)
   (stop!)
+  (reset! bird-model )
   )
