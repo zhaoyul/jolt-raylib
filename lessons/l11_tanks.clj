@@ -171,7 +171,9 @@
         :hit (sfx/play! :hit)
         :hurt (sfx/play! :hurt)
         nil)
-      next-state)))
+      ;; Events are one-shot. A won/lost state freezes step-world, so leaving
+      ;; :event here would replay the same sound on every later frame.
+      (assoc next-state :event nil))))
 
 (defn draw-tank!
   [tank color]

@@ -169,7 +169,9 @@
 (defn update-state!
   [s dt]
   (if (:game-over? s)
-    (if (rl/is-key-pressed rl/KEY-R) (fresh-game (repeatedly rand)) s)
+    (if (rl/is-key-pressed rl/KEY-R)
+      (fresh-game (repeatedly rand))
+      (assoc s :event nil))
     (let [rng (repeatedly rand)
           s (cond
               (rl/is-key-pressed rl/KEY-LEFT) (move-piece s -1 0)
@@ -178,11 +180,6 @@
               (rl/is-key-pressed rl/KEY-SPACE) (hard-drop s rng)
               (rl/is-key-down rl/KEY-DOWN) (soft-step s rng)
               :else s)
-          _ (case (:event s)
-              :lock (sfx/play! :lock)
-              :clear (sfx/play! :clear)
-              :top (sfx/play! :top)
-              nil)
           acc (+ (:drop-acc s) (double dt))
           interval (/ 0.8 (:level s))
           next-state (if (>= acc interval)
@@ -193,7 +190,9 @@
         :clear (sfx/play! :clear)
         :top (sfx/play! :top)
         nil)
-      next-state)))
+      ;; Only the event produced by this frame is played. Re-reading the
+      ;; incoming state replayed the same :lock/:clear every frame.
+      (assoc next-state :event nil))))
 
 (def piece-colors
   [rl/CYAN rl/YELLOW rl/MAGENTA rl/GREEN rl/RED rl/BLUE rl/ORANGE])

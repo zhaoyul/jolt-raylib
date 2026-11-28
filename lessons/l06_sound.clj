@@ -177,7 +177,8 @@
       :catch (when-let [b (:blip @audio)] (rl/play-sound b))
       :miss  (when-let [b (:buzz @audio)] (rl/play-sound b))
       nil)
-    next-state))
+    ;; Sound events are one-shot; do not let the next frame replay them.
+    (assoc next-state :event nil)))
 
 (defn draw!
   [{:keys [x gem-x gem-y score misses]}]

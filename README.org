@@ -321,7 +321,7 @@ jolt -m l11-tanks
 
 #+begin_src bash
 jolt -M:test
-# -> Ran 25 tests containing 137 assertions. 0 failures, 0 errors.
+# -> Ran 29 tests containing 150 assertions. 0 failures, 0 errors.
 clj-kondo --lint src lessons test
 # -> errors: 0, warnings: 0
 #+end_src
@@ -331,7 +331,7 @@ clj-kondo --lint src lessons test
 - ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
 - ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
 - ~lesson.helpers-test~: ~cell-rect~ 纯函数, 音频波形长度/范围/确定性.
-- ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负.
+- ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负, 以及终局时音效事件只播一次（不会卡在 :won / :game-over? 里反复响）.
 
 ~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
 

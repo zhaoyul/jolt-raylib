@@ -94,7 +94,9 @@
         :score (sfx/play! :score)
         :crash (sfx/play! :crash)
         nil)
-      next-state)))
+      ;; Play once, then clear: a crashed bird freezes step-world, so a stale
+      ;; :event would otherwise beep on every subsequent frame.
+      (assoc next-state :event nil))))
 
 (defn draw-pipe!
   [pipe]
@@ -130,6 +132,11 @@
    :draw draw!
    :footer "space / up / W / mouse: flap   R: restart"
    :setup (fn [] (sfx/setup! {:flap [520 0.07 :up]
-                             :score [880 0.12 :flat]
-                             :crash [150 0.3 :down]}))
+                              :score [880 0.12 :flat]
+                              :crash [150 0.3 :down]}))
    :teardown sfx/teardown!})
+
+(comment
+  (start!)
+  (stop!)
+  )

@@ -1,10 +1,12 @@
 (ns games-test
   (:require [clojure.test :refer [deftest is testing]]
+            [lesson.sfx :as sfx]
             [l07-paint :as paint]
             [l08-snake :as snake]
             [l09-tetris :as tetris]
             [l10-flappy :as flappy]
-            [l11-tanks :as tanks]))
+            [l11-tanks :as tanks]
+            [raylib.ffi :as rl]))
 
 ;; ---------------------------------------------------------------------------
 ;; L07 paint
@@ -170,3 +172,62 @@
                    :enemies [{:x 680.0 :y 110.0 :angle 180.0 :cooldown 99.0}])
           next-state (tanks/step-world s 0.016 {:dx 0 :dy 0 :fire? false})]
       (is (= :won (:status next-state))))))
+
+;; ---------------------------------------------------------------------------
+;; Terminal states must not replay their last event every frame
+;; ---------------------------------------------------------------------------
+
+(deftest tanks-win-sound-plays-once
+  (let [calls (atom [])
+        player {:x 200.0 :y 250.0 :angle 0.0 :cooldown 10.0}
+        enemy {:x 200.0 :y 250.0 :angle 180.0 :cooldown 10.0}
+        s (assoc tanks/initial-state
+                 :player player
+                 :enemies [enemy]
+                 :bullets [(tanks/fire player true)])]
+    (with-redefs [rl/is-key-pressed (fn [_] false)
+                  rl/is-key-down (fn [_] false)
+                  rl/is-mouse-button-down (fn [_] false)
+                  sfx/play! (fn [k] (swap! calls conj k))]
+      (let [won (tanks/update-state! s 0.016)]
+        (is (= :won (:status won)))
+        (is (= [:hit] @calls))
+        (is (nil? (:event won)))
+        (tanks/update-state! won 0.016)
+        (is (= [:hit] @calls))))))
+
+(deftest flappy-crash-sound-plays-once
+  (let [calls (atom [])
+        s (assoc flappy/initial-state :y flappy/ground-y :v 100.0)]
+    (with-redefs [rl/is-key-pressed (fn [_] false)
+                  rl/is-mouse-button-pressed (fn [_] false)
+                  sfx/play! (fn [k] (swap! calls conj k))]
+      (let [over (flappy/update-state! s 0.016)]
+        (is (true? (:game-over? over)))
+        (is (= [:crash] @calls))
+        (is (nil? (:event over)))
+        (flappy/update-state! over 0.016)
+        (is (= [:crash] @calls))))))
+
+(deftest tetris-event-is-consumed-once
+  (let [calls (atom [])
+        game (assoc (tetris/fresh-game [0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9])
+                    :event :lock)]
+    (with-redefs [rl/is-key-pressed (fn [_] false)
+                  rl/is-key-down (fn [_] false)
+                  sfx/play! (fn [k] (swap! calls conj k))]
+      (let [next-state (tetris/update-state! game 0.016)]
+        (is (= 1 (count @calls)))
+        (is (nil? (:event next-state)))
+        (tetris/update-state! next-state 0.016)
+        (is (= 1 (count @calls)))))))
+
+(deftest snake-crash-event-is-cleared
+  (let [calls (atom [])
+        game (assoc snake/initial-state :game-over? true :event :crash)]
+    (with-redefs [rl/is-key-pressed (fn [_] false)
+                  rl/is-key-down (fn [_] false)
+                  sfx/play! (fn [k] (swap! calls conj k))]
+      (let [next-state (snake/update-state! game 0.016)]
+        (is (nil? (:event next-state)))
+        (is (empty? @calls))))))

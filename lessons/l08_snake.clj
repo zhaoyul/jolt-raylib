@@ -93,14 +93,14 @@
             (if dir (turn s dir) s))
         acc (+ (:acc s) (double dt))]
     (if (or (:game-over? s) (< acc interval))
-      (assoc s :acc acc)
+      (assoc s :acc acc :event nil)
       (let [next-state (step-world (assoc s :acc (- acc interval))
                                    (repeatedly rand))]
         (case (:event next-state)
           :eat (sfx/play! :eat)
           :crash (sfx/play! :crash)
           nil)
-        next-state))))
+        (assoc next-state :event nil)))))
 
 (defn draw!
   [{:keys [snake food score game-over?]}]
