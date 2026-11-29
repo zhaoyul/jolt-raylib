@@ -1,3 +1,6 @@
+#+OPTIONS: broken-links:t ^:{}
+#+SETUPFILE: https://gitee.com/zhaoyuKevin/org-html-themes/raw/master/org/setup/html-theme-readtheorg.setup
+
 * Jolt + raylib 游戏开发练习场
 
 用 *Jolt* (跑在 Chez Scheme 上的原生 Clojure) 通过 ~jolt.ffi~ 直接调用 *raylib 6.0* 的 C ABI, 没有 JVM, 没有 JNI, 没有 C shim. 目标是边写边学会两件事:
@@ -74,7 +77,7 @@ REPL (推荐; 先在项目根目录起 ~jolt nrepl-server~, 再让编辑器连 =
 | [[file:lessons/l19_shaders.clj::(def scenes][L19]]    | 图鉴 | 着色器, 九场                   | 精读 julia set                                             |
 | [[file:lessons/l20_audio.clj::(def scenes][L20]]    | 图鉴 | 音频, 九场                     | 精读 envelope (~:full~)                                      |
 
-L13-L20 数字键 ~1..9~ 选场景, ~[~ / ~]~ 前后切换, ~F~ 全屏和 ~P~ 暂停由骨架处理. 选场 / 改参: [[file:HACKING.org::** showcase][HACKING · showcase]].
+L13-L20 数字键 ~1..9~ 选场景, ~[~ / ~]~ 前后切换, ~F~ 全屏和 ~P~ 暂停由骨架处理. 选场 / 改参: [[file:HACKING.org::** showcase: 在 REPL 里选场景、改参数][HACKING · showcase]]
 
 ** 第一课: 窗口与帧循环
 
@@ -96,7 +99,7 @@ FFI 要点: [[file:src/raylib/ffi.clj::(ffi/defcfn init-window "InitWindow"][ini
 *** 作业
 
 1. 在 ~draw!~ 里加一条 ~(rl/draw-line 100 220 620 220 rl/DARKGRAY)~, ~:reload~ 后从 REPL ~start!~ 看线.
-2. 把 ~(float 60)~ 改成 ~60~, 看 FFI 报 ~invalid foreign-procedure argument~; 改回 ~(float 60)~ 或 ~60.0~. 这是 ~:float~ 最常见的坑, 详见 [[file:HACKING.org::** 关键 FFI 约定][FFI 约定]].
+2. 把 ~(float 60)~ 改成 ~60~, 看 FFI 报 ~invalid foreign-procedure argument~; 改回 ~(float 60)~ 或 ~60.0~. 这是 ~:float~ 最常见的坑, 详见 [[file:HACKING.org::** 关键 FFI 约定][FFI 约定]]
 3. 加分: 按文末「实习：加一条 defcfn」绑定 ~DrawPixel~, 在圆心里画几个像素.
 
 ** 第二课: 键盘输入与匀速移动
@@ -131,7 +134,7 @@ jolt -m l03-game
 
 源码: [[file:lessons/l03_game.clj::(runtime/deflesson :l03][lessons/l03_game.clj]]. 蓝板接红球, 撞到板 ~score +1~, 漏到底部 ~misses +1~, R 重置.
 
-这一课直接调用 [[file:src/raylib/ffi.clj::(ffi/defcfn measure-text "MeasureText"][~measure-text~]] 算居中坐标, 不要把居中藏进骨架助手里:
+这一课直接调用 [[file:src/raylib/ffi.clj::(ffi/defcfn measure-text "MeasureText"][measure-text]] 算居中坐标, 不要把居中藏进骨架助手里:
 
 #+begin_src clojure
 (let [title "L03 - Catch the Ball"
@@ -161,7 +164,7 @@ jolt -m l04-camera
 
 源码: [[file:lessons/l04_camera.clj::(runtime/deflesson :l04][lessons/l04_camera.clj]]. WASD / 方向键在 2400x1600 世界里移动, 相机跟随; ~Q~ / ~E~ 缩放, ~R~ 重置.
 
-布局已经写在绑定层 [[file:src/raylib/ffi.clj::(def camera2d-layout][~rl/camera2d-layout~]], 课文件只负责填字段. descriptor 必须在宏展开时可见, 所以 ~defcfn~ 的签名里仍是字面量结构, 不能引用 Clojure var — 这是 Jolt 的限制, 不是课文件要再定义一遍 layout.
+布局已经写在绑定层 [[file:src/raylib/ffi.clj::(def camera2d-layout][rl/camera2d-layout]], 课文件只负责填字段. descriptor 必须在宏展开时可见, 所以 ~defcfn~ 的签名里仍是字面量结构, 不能引用 Clojure var — 这是 Jolt 的限制, 不是课文件要再定义一遍 layout.
 
 - ~ffi/with-layout~ 分配 24 字节并自动释放; ~ffi/write-field~ 用路径写嵌套字段, 例如 ~[:target :x]~, 每个 ~:float~ 都要 ~(float ...)~.
 - ~offset~ 是屏幕像素偏移 (窗口中心), ~target~ 是世界坐标里的玩家; ~zoom~ 只影响世界, HUD 在 ~end-mode-2d~ 之后画.
@@ -182,7 +185,7 @@ jolt -m l05-sprites
 
 源码: [[file:lessons/l05_sprites.clj::(runtime/deflesson :l05][lessons/l05_sprites.clj]]. 一只用代码画出来的小生物, 4 帧动画在同一张 128x32 RGBA 纹理里, 不需要图片文件. ~pixel-rgba~ / ~sprite-bytes~ 都是纯函数.
 
-这一课用 [[file:src/raylib/ffi.clj::(ffi/defcfn rl-load-texture "rlLoadTexture"][~rlLoadTexture~]] 拿标量 texture id, 避开 20 字节 ~Texture2D~ 返回值. 这不是加载纹理的常规写法 (常规是 ~LoadTexture("file.png")~), 而是「没有文件、只有内存像素」时的路径. 文件加载见 L16.
+这一课用 [[file:src/raylib/ffi.clj::(ffi/defcfn rl-load-texture "rlLoadTexture"][rlLoadTexture]] 拿标量 texture id, 避开 20 字节 ~Texture2D~ 返回值. 这不是加载纹理的常规写法 (常规是 ~LoadTexture("file.png")~), 而是「没有文件、只有内存像素」时的路径. 文件加载见 L16.
 
 - ~with-open~ + ~ffi/confined-arena~ 分配暂存像素; ~rlLoadTexture~ 拷进 VRAM 后 arena 释放.
 - ~:setup~ 上传, ~:teardown~ 用 ~rl-unload-texture~ 释放; ~stop!~ / ESC 都会走.
@@ -237,7 +240,7 @@ jolt -m l07-paint
 jolt -m l08-snake
 #+end_src
 
-源码: [[file:lessons/l08_snake.clj::(runtime/deflesson :l08][lessons/l08_snake.clj]]. 方向键 / WASD 转向, ~R~ 重开. ~step-world~ 接收显式随机数序列, 吃食物 / 成长 / 撞墙都能在 REPL 里确定性复现. 逻辑是纯的, 绘图仍碰 FFI: 蛇头走 [[file:src/lesson/gfx.clj::(defn draw-rounded-cell!][~DrawRectangleRounded~]] (按值 ~Rectangle~).
+源码: [[file:lessons/l08_snake.clj::(runtime/deflesson :l08][lessons/l08_snake.clj]]. 方向键 / WASD 转向, ~R~ 重开. ~step-world~ 接收显式随机数序列, 吃食物 / 成长 / 撞墙都能在 REPL 里确定性复现. 逻辑是纯的, 绘图仍碰 FFI: 蛇头走 [[file:src/lesson/gfx.clj::(defn draw-rounded-cell!][DrawRectangleRounded]] (按值 ~Rectangle~).
 
 #+begin_src clojure
 (require 'l08-snake)
@@ -317,7 +320,7 @@ jolt -m l11-tanks
 jolt -m l12-models
 #+end_src
 
-源码: [[file:lessons/l12_models.clj::(runtime/deflesson :l12][lessons/l12_models.clj]]. 这不是 3D (3D 在 L18), 而是 L10/L11 用的 2D 矢量皮肤清单: ~1~/~2~ 换鸟, ~3~/~4~ 换坦克.
+源码: [[file:lessons/l12_models.clj::(runtime/deflesson :l12][lessons/l12_models.clj]]. 这不是 3D (3D 在 L18), 而是 L10/L11 用的 2D 矢量皮肤清单: ~1/2~ 换鸟, ~3/4~ 换坦克.
 
 [[file:src/lesson/models.clj::(def models][lesson.models]] 很小: 一个模型就是 ~(fn [ctx] ...)~, ~models~ 是 keyword → 函数的 map. 拼错名字会带可用列表报错.
 
@@ -340,7 +343,7 @@ jolt -m l13-input
 
 源码: 场景表 [[file:lessons/l13_input.clj::(def scenes][lessons/l13_input.clj]] · 注册 [[file:lessons/l13_input.clj::(showcase/defshowcase :l13][defshowcase]].
 
-九场: ~key state~, *~key events~*, ~mouse~, ~wheel~, ~gamepad~, ~gestures~, ~monitors~, ~random/time~, ~scissor~. 精读第二场 (~2~): ~get-key-pressed~ / ~get-char-pressed~ 是队列, 每帧要排空; 和 L02 的 ~is-key-down~ 不是一回事.
+九场: ~key state~, ~key events~, ~mouse~, ~wheel~, ~gamepad~, ~gestures~, ~monitors~, ~random/time~, ~scissor~. 精读第二场 (~2~): ~get-key-pressed~ / ~get-char-pressed~ 是队列, 每帧要排空; 和 L02 的 ~is-key-down~ 不是一回事.
 
 #+begin_src clojure
 (require '[lesson.runtime :as rt] '[lesson.showcase :as sc])
@@ -358,9 +361,9 @@ jolt -m l13-input
 jolt -m l14-core
 #+end_src
 
-源码: [[file:lessons/l14_core.clj::(def scenes][lessons/l14_core.clj]]. 九场: *~delta time~*, ~FPS control~, ~render texture~, ~blend modes~, ~letterbox~, ~Camera2D~, ~key events~, ~window flags~, ~screenshot~.
+源码: [[file:lessons/l14_core.clj::(def scenes][lessons/l14_core.clj]]. 九场: ~delta time~, ~FPS control~, ~render texture~, ~blend modes~, ~letterbox~, ~Camera2D~, ~key events~, ~window flags~, ~screenshot~.
 
-精读第一场: 位移必须乘 ~dt~, 和 L02 同一件事, 这里用可视化对照不同 FPS. ~Q~/~E~ 调目标帧率.
+精读第一场: 位移必须乘 ~dt~, 和 L02 同一件事, 这里用可视化对照不同 FPS. ~Q/E~ 调目标帧率.
 
 作业: 从 REPL ~(sc/params! assoc ...)~ 给 delta 场一个能看见的参数 (例如方块颜色); 到 screenshot 场按 ~S~ 存一帧.
 
@@ -370,11 +373,11 @@ jolt -m l14-core
 jolt -m l15-text
 #+end_src
 
-源码: [[file:lessons/l15_text.clj::(def scenes][lessons/l15_text.clj]]. 九场: ~DrawText~, ~DrawTextEx~, ~DrawTextPro~, *~input box~*, ~wrap/bounds~, ~line spacing~, ~writing~, ~inline style~, ~font filters~.
+源码: [[file:lessons/l15_text.clj::(def scenes][lessons/l15_text.clj]]. 九场: ~DrawText~, ~DrawTextEx~, ~DrawTextPro~, ~input box~, ~wrap/bounds~, ~line spacing~, ~writing~, ~inline style~, ~font filters~.
 
 精读第四场 (~4~): ~GetCharPressed~ 往字符串里塞字符, ~BACKSPACE~ 删除. ~Font~ 是聚合结构, 在 ~:setup~ 里分配一次, 按值传给 ~DrawTextEx~.
 
-作业: 限制输入长度; 在 DrawTextPro 场用 ~Q~/~E~ 转角度.
+作业: 限制输入长度; 在 DrawTextPro 场用 ~Q/E~ 转角度.
 
 *** L16 图像 / 纹理 — 精读 filters/wrap (从文件加载)
 
@@ -382,9 +385,9 @@ jolt -m l15-text
 jolt -m l16-textures
 #+end_src
 
-源码: [[file:lessons/l16_textures.clj::(def scenes][lessons/l16_textures.clj]]. 九场: ~image gen~, ~image process~, ~image draw~, ~sprite sheet~, *~filters/wrap~*, ~blend textures~, ~screen buffer~, ~parallax~, ~src/dst rect~.
+源码: [[file:lessons/l16_textures.clj::(def scenes][lessons/l16_textures.clj]]. 九场: ~image gen~, ~image process~, ~image draw~, ~sprite sheet~, ~filters/wrap~, ~blend textures~, ~screen buffer~, ~parallax~, ~src/dst rect~.
 
-精读第五场 (~5~): [[file:src/lesson/texture.clj::(defn load-file!][~LoadTexture~]] 读 [[file:assets/l16-checker.png][assets/l16-checker.png]] (相对项目根目录). 这是 L05 ~rlLoadTexture~ 内存像素之外的常规路径. ~Q~/~W~ 过滤, ~E~/~T~ 环绕. 文件缺失时退回程序化棋盘, HUD 里的 ~id=0~ 就是没加载成功.
+精读第五场 (~5~): [[file:src/lesson/texture.clj::(defn load-file!][LoadTexture]] 读 [[file:assets/l16-checker.png][assets/l16-checker.png]] (相对项目根目录). 这是 L05 ~rlLoadTexture~ 内存像素之外的常规路径. ~Q/W~ 过滤, ~E/T~ 环绕. 文件缺失时退回程序化棋盘, HUD 里的 ~id=0~ 就是没加载成功.
 
 作业: 给 sprite 场加一个 ~:fps~ 参数并从 REPL 改; 默认切到 ~TEXTURE-FILTER-POINT~; 换一张自己的 png 看看工作目录.
 
@@ -394,7 +397,7 @@ jolt -m l16-textures
 jolt -m l17-shapes
 #+end_src
 
-源码: [[file:lessons/l17_shapes.clj::(def scenes][lessons/l17_shapes.clj]]. 九场: ~basic shapes~, ~palette~, ~sectors~, ~dashed~, ~splines~, ~collisions~, ~easings~, *~particles~*, ~clocks~.
+源码: [[file:lessons/l17_shapes.clj::(def scenes][lessons/l17_shapes.clj]]. 九场: ~basic shapes~, ~palette~, ~sectors~, ~dashed~, ~splines~, ~collisions~, ~easings~, ~particles~, ~clocks~.
 
 精读第八场 (~8~): 粒子推进是 [[file:src/lesson/math.clj::(defn clamp][lesson.math]] 里的纯函数, 结构体样板在 ~lesson.draw~. ~SPACE~ / 点击撒粒子.
 
@@ -414,11 +417,11 @@ jolt -m l17-shapes
 jolt -m l18-models3d
 #+end_src
 
-源码: [[file:lessons/l18_models3d.clj::(def scenes][lessons/l18_models3d.clj]]. 九场: ~rotating cube~, ~primitives~, ~wire boxes~, ~orthographic~, *~free camera~*, ~orbital camera~, ~billboard~, ~3D picking~, ~voxel field~.
+源码: [[file:lessons/l18_models3d.clj::(def scenes][lessons/l18_models3d.clj]]. 九场: ~rotating cube~, ~primitives~, ~wire boxes~, ~orthographic~, *free camera*, ~orbital camera~, ~billboard~, ~3D picking~, ~voxel field~.
 
 精读第五场 (~5~): ~Camera3D~ 存在 ~:setup~ 分配的指针里, ~UpdateCamera~ 原地改. ~P~ 暂停时相机关闭, 因为 ~:update~ 被跳过.
 
-第八场 (~8~) 现在是真拾取: [[file:src/raylib/ffi.clj::(ffi/defcfn get-screen-to-world-ray "GetScreenToWorldRay"][~GetScreenToWorldRay~]] 把虚拟画布上的鼠标变成 ~Ray~, [[file:src/raylib/ffi.clj::(ffi/defcfn get-ray-collision-box "GetRayCollisionBox"][~GetRayCollisionBox~]] 和五个单位立方体求交, 最近的那个变红. ~closest-hit~ 是纯函数, 不必开窗就能测.
+第八场 (~8~) 现在是真拾取: [[file:src/raylib/ffi.clj::(ffi/defcfn get-screen-to-world-ray "GetScreenToWorldRay"][GetScreenToWorldRay]] 把虚拟画布上的鼠标变成 ~Ray~, [[file:src/raylib/ffi.clj::(ffi/defcfn get-ray-collision-box "GetRayCollisionBox"][GetRayCollisionBox]] 和五个单位立方体求交, 最近的那个变红. ~closest-hit~ 是纯函数, 不必开窗就能测.
 
 作业: 给自由相机加 ~R~ 复位; 往 ~pick-cubes~ 再加一个中心点, 确认射线能点中它.
 
@@ -428,7 +431,7 @@ jolt -m l18-models3d
 jolt -m l19-shaders
 #+end_src
 
-源码: [[file:lessons/l19_shaders.clj::(def scenes][lessons/l19_shaders.clj]] · GLSL [[file:src/lesson/shader.clj::(def vertex-source][lesson.shader]]. 九场: ~custom uniform~, ~grayscale~, ~palette~, ~waves~, *~julia set~*, ~mandelbrot~, ~vignette~, ~rounded mask~, ~scanlines~.
+源码: [[file:lessons/l19_shaders.clj::(def scenes][lessons/l19_shaders.clj]] · GLSL [[file:src/lesson/shader.clj::(def vertex-source][lesson.shader]]. 九场: ~custom uniform~, ~grayscale~, ~palette~, ~waves~, *julia set*, ~mandelbrot~, ~vignette~, ~rounded mask~, ~scanlines~.
 
 精读第五场 (~5~): ~LoadShaderFromMemory~ + ~GetShaderLocation~ + ~SetShaderValue~. 改 GLSL 字符串, reload ~lesson.shader~, 下一帧就能看见 (uniform 位置若变了需要 ~stop!~ / ~start!~).
 
@@ -440,9 +443,9 @@ jolt -m l19-shaders
 jolt -m l20-audio
 #+end_src
 
-源码: [[file:lessons/l20_audio.clj::(def scenes][lessons/l20_audio.clj]]. 九场: ~load/play~, ~volume/pitch~, ~multi~, *~envelope~* (~:full~), ~panning~, ~raw stream~, ~transport~, ~mixed callback~ (~:full~), ~visualizer~ (~:full~).
+源码: [[file:lessons/l20_audio.clj::(def scenes][lessons/l20_audio.clj]]. 九场: ~load/play~, ~volume/pitch~, ~multi~, *envelope* (~:full~), ~panning~, ~raw stream~, ~transport~, ~mixed callback~ (~:full~), ~visualizer~ (~:full~).
 
-精读第四场 (~4~): 真实 ADSR 状态机逐样本驱动 raw stream. 按住 ~SPACE~ attack, 松开 release; ~Q~/~E~ / ~W~/~R~ / ~Z~/~X~ / ~C~/~V~ 调 ADSR. 声音只在 ~:update~ 里触发, ~P~ 暂停不会重播.
+精读第四场 (~4~): 真实 ADSR 状态机逐样本驱动 raw stream. 按住 ~SPACE~ attack, 松开 release; ~Q/E~ / ~W/R~ / ~Z/X~ / ~C/V~ 调 ADSR. 声音只在 ~:update~ 里触发, ~P~ 暂停不会重播.
 
 #+begin_src clojure
 (rt/start! :l20)
@@ -452,7 +455,7 @@ jolt -m l20-audio
 (rt/resume!)
 #+end_src
 
-作业: 从 REPL 改 ADSR 四个参数并听出来; 给 raw stream 场加第四种波形 (已有的键是 ~Q~/~W~/~E~).
+作业: 从 REPL 改 ADSR 四个参数并听出来; 给 raw stream 场加第四种波形 (已有的键是 ~Q/W/E~).
 
 ** 实习: 加一条 defcfn
 
