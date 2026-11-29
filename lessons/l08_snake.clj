@@ -9,7 +9,10 @@
     (l08-snake/step-world (assoc l08-snake/initial-state :next-dir [0 1]) [])
 
   Arrow keys / WASD steer, R restarts. `step-world` takes an explicit sequence
-  of random doubles, so every rule can be tested without a window."
+  of random doubles, so every rule can be tested without a window.
+
+  Homework: wrap at the edges instead of dying; shrink `interval` with
+  score; write a test that eating twice grows the snake to length 5."
   (:require [lesson.gfx :as gfx]
             [lesson.sfx :as sfx]
             [raylib.ffi :as rl]
@@ -112,8 +115,7 @@
                     (float 8) rl/RED))
   (gfx/draw-cells! snake cell ox oy rl/GREEN)
   (when-let [[hx hy] (first snake)]
-    (let [{:keys [x y w h]} (gfx/cell-rect hx hy cell ox oy)]
-      (rl/draw-rectangle (inc x) (inc y) (- w 2) (- h 2) rl/YELLOW)))
+    (gfx/draw-rounded-cell! hx hy cell ox oy 0.4 rl/YELLOW))
   (rl/draw-text (str "score " score) 20 20 20 rl/DARKGRAY)
   (when game-over?
     (gfx/draw-centered! "GAME OVER - press R"
@@ -126,5 +128,10 @@
    :draw draw!
    :footer "arrows / WASD: steer   R: restart"
    :setup (fn [] (sfx/setup! {:eat [880 0.08 :up]
-                             :crash [140 0.25 :down]}))
+                              :crash [140 0.25 :down]}))
    :teardown sfx/teardown!})
+
+(comment
+  (start!)
+  (stop!)
+  )

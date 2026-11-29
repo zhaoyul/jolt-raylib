@@ -9,7 +9,10 @@
 
   Catch falling gems with the paddle. Catching and missing play generated
   sounds; a Clojure callback writes looping music on raylib's audio thread.
-  The runtime's :setup / :teardown hooks own every audio resource."
+  The runtime's :setup / :teardown hooks own every audio resource.
+
+  Homework: M mutes the callback; consecutive catches raise pitch;
+  inject an rng sequence into `spawn-gem` like L08 and unit-test it."
   (:require [jolt.ffi :as ffi]
             [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
@@ -197,3 +200,9 @@
    :footer "LEFT/RIGHT: move    R: reset"
    :setup setup-audio!
    :teardown teardown-audio!})
+
+
+(comment
+  (start!)
+  (stop!)
+  )

@@ -4,11 +4,11 @@
      jolt -m l17-shapes
      (require 'l17-shapes) (l17-shapes/start!) (l17-shapes/stop!)
 
-   Nine scenes port the ideas of the upstream shapes examples: basic shapes,
-   a generated colour palette, circle sectors, dashed lines, splines and
-   polygons, collision testing, easing curves, particles and clocks. The pure
-   geometry lives in `lesson.math`; the FFI struct plumbing lives in
-   `lesson.draw`, so the scene functions stay readable in a REPL buffer."
+   Gallery of 2D shapes. Featured scene: particles (`8`) — motion is
+   `lesson.math`, struct plumbing is `lesson.draw`. SPACE / click emits.
+
+   Homework: `(sc/params! assoc :count 80)` on particles; colour the
+   collision rects from `CheckCollisionRecs` if they are not already."
   (:require [lesson.draw :as draw]
             [lesson.gfx :as gfx]
             [lesson.math :as m]
@@ -256,7 +256,7 @@
 (showcase/defshowcase :l17
   {:title "Jolt + raylib - L17 shapes showcase"
    :background rl/RAYWHITE
-   :footer "1-9: scene   [ ]: cycle   SPACE/click: particles   P: pause"})
+   :footer "1-9: scene   [ ]: cycle   SPACE/click: particles"})
 
 (comment
   (start!)

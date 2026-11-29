@@ -25,6 +25,15 @@
   [expected actual]
   (< (Math/abs (- (double expected) (double actual))) 1e-6))
 
+ (deftest param-hud
+  (testing "empty params still advertise the REPL helper"
+    (is (.contains (sut/format-params {}) "none"))
+    (is (.contains (sut/format-params nil) "sc/params!")))
+  (testing "scalars print, collections collapse to a count"
+    (is (.contains (sut/format-params {:count 3}) "count=3"))
+    (is (.contains (sut/format-params {:particles [1 2 3 4]}) "[4]"))
+    (is (.contains (sut/param-preview {:a 1}) "{...}"))))
+
 (deftest index-helpers
   (testing "select clamps into the available range"
     (is (= 0 (sut/select -3 3)))

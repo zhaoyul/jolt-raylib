@@ -9,6 +9,13 @@
     (testing (str name " resolves to a function")
       (is (fn? (get sut/models name))))))
 
+(deftest tilt-follows-vertical-speed
+  (is (= 0.0 (sut/tilt-deg 0)))
+  (is (neg? (sut/tilt-deg -330.0)))   ; flap: nose up
+  (is (pos? (sut/tilt-deg 400.0)))    ; falling: nose down
+  (is (<= (Math/abs (sut/tilt-deg -9999.0)) 40.0))
+  (is (<= (sut/tilt-deg 9999.0) 48.0)))
+
 (deftest gull-wing-angle-is-pure
   (is (< (Math/abs (sut/gull-wing-angle 0.0)) 1e-9))
   (is (> (sut/gull-wing-angle 0.114) 35.0))

@@ -1,0 +1,298 @@
+* 工程手册
+
+学习路径、每课作业和 REPL 最小用法在 [[file:README.org][README.org]]。这份文件写骨架、FFI 约定、覆盖报告、测试和发布。
+
+代码与 docstring 是英文, 方便对照 =raylib.h=; 指南是中文。
+
+** 目录结构
+
+#+begin_example
+jolt-raylib/
+├── README.org             # 学习路径 + 每课作业
+├── HACKING.org            # 本文件
+├── deps.edn               # :paths + :jolt/native (动态库 + 静态归档)
+├── src/raylib/ffi.clj     # 手写的 FFI 绑定层 (204 defcfn, 随课程扩充)
+├── src/lesson/runtime.clj # 所有课共用的 nREPL 骨架: 窗口/线程/帧循环/状态
+├── src/lesson/gfx.clj     # 共用的网格/画线/三角形/旋转矩形助手
+├── src/lesson/models.clj  # 可替换的鸟/坦克模型 + 注册表 (纯数据 ctx -> 绘图)
+├── src/lesson/sfx.clj     # 共用的程序化音效 + 音频资源生命周期
+├── src/lesson/showcase.clj# 场景注册表 + defshowcase + REPL 选场助手
+├── src/lesson/demos.clj   # 217 个上游示例的纯数据索引 (脚本生成)
+├── src/lesson/catalog.clj # 把 showcase 的 :source 与示例索引做 coverage join
+├── src/lesson/draw.clj    # Vector2/3, Rectangle, Camera3D, Texture2D 按值传参助手
+├── src/lesson/math.clj    # 纯函数: 缓动/颜色/向量/噪声/粒子
+├── src/lesson/texture.clj # 程序化 RGBA 像素与纹理生命周期
+├── src/lesson/shader.clj  # GLSL 字符串 + uniform setter + Shader 生命周期
+├── src/lesson/spectrum.clj# 纯 FFT / Blackman 窗 / dB 平滑 (L20 可视化)
+├── assets/                # 少量外部素材 (L16 的 LoadTexture png)
+├── lessons/               # L01-L12: deflesson; L13-L20: defshowcase
+├── exercises/             # 作业骨架, 不在 classpath 上, 用 load-file
+├── test/                  # clojure.test 单元测试 + 一条命令的 runner
+├── native/libraylib.so    # jolt run / nREPL 动态加载
+├── native/libraylib.a     # jolt build 静态链进可执行文件
+├── dist/jolt-raylib       # 发布产物 (构建生成)
+├── vendor/raylib-6.0/     # 上游源码/示例 (重建用, 可删)
+├── scripts/gen-demos.py   # 从 vendor 示例目录重生成 lesson.demos
+├── scripts/check-ffi.py   # 校验绑定名称与标量签名是否仍匹配 raylib.h
+├── scripts/check-readme-links.py # 校验 README / HACKING 的 file: 链接
+├── scripts/build-raylib.sh
+├── scripts/cc-raylib      # 给 jolt build 补 raylib 的系统依赖
+└── scripts/build-game.sh  # 一条命令出可执行文件 (ENTRY= 可换课)
+#+end_example
+
+源码入口: [[file:src/raylib/ffi.clj::(ns raylib.ffi][ffi 绑定]] · [[file:src/lesson/viewport.clj::(defn compute][viewport]] · [[file:src/lesson/gfx.clj::(defn cell-rect][gfx]] · [[file:src/lesson/models.clj::(def models][models]] · [[file:src/lesson/sfx.clj::(defn tone-samples][sfx]] · [[file:src/lesson/runtime.clj::(defn- frame!][runtime ~frame!~]] · [[file:src/lesson/runtime.clj::(defn inspect][rt/inspect]] · [[file:src/lesson/showcase.clj::(defmacro defshowcase][showcase]] · [[file:src/lesson/showcase.clj::(defn help!][sc/help!]] · [[file:src/lesson/draw.clj::(defmacro with-v2][draw 宏]] · [[file:src/lesson/math.clj::(defn clamp][math]] · [[file:src/lesson/texture.clj::(defn load-rgba!][texture]] · [[file:src/lesson/shader.clj::(def vertex-source][shader]] · [[file:src/lesson/spectrum.clj::(defn fft-magnitudes][spectrum]] · [[file:src/lesson/demos.clj::(def demos][demos]] · [[file:src/lesson/catalog.clj::(defn report!][catalog/report!]] · [[file:test/test_runner.clj::(ns test-runner][test runner]].
+
+重建 raylib (同时产出 =.so= 和 =.a=):
+
+#+begin_src bash
+bash scripts/build-raylib.sh
+#+end_src
+
+** 关键 FFI 约定
+
+- =deps.edn= 的 ~:jolt/native~ 让 ~jolt run~ / REPL 在代码运行前 ~dlopen~ =native/libraylib.so=; ~defcfn~ 会在这个库里找符号. ~jolt build~ 则改走同一条 spec 里的 ~:static~ 归档, 把 raylib 链进二进制.
+- ~Color~ 在 raylib 里是 4 个 ~uint8~. x86-64/aarch64 ABI 下它和 ~uint32~ 一样走一个寄存器, 所以 ~rgba~ 把颜色打包成整数, 绑定签名写 ~:uint~. 这是 raylib-jlt 也在用的技巧.
+- 函数签名尽量和 =raylib.h= 一一对应; 更顺手的 keyword 参数包装放在上层, 不混进 ~defcfn~.
+- ~:float~ 是严格的: C 里声明 ~float~ 的参数要传 Jolt 的 ~Float~ 或 ~Double~, 整数字面量会报 ~invalid foreign-procedure argument~. 写 ~(float 60)~ 或 ~60.0~ 而不是 ~60~. ~:double~ 则可以传普通小数. L01 作业会故意踩一次这个坑.
+- 结构体按值传递用 ~ffi/layout~ 描述形状, 签名写 ~[:by-value [:struct ...]]~; 参数是自己持有的存储指针. descriptor 在宏展开时读取, 所以要写成字面量. 24 字节的 ~Camera2D~ 有一部分走栈, Jolt 自带 Chez 已修好栈参数布局, ~(jolt.ffi/stack-args-correct?)~ 为 ~true~.
+- 结构体 *返回值* 也用 ~[:by-value ...]~ 写返回类型; Jolt 会多要一个目标指针作为第一个参数, 由调用方分配和释放. 即使 C 函数没有参数也要传这个指针, 例如 ~(ffi/with-layout [p rl/vector2-layout] (rl/get-mouse-position p) ...)~. C 回调用 ~ffi/foreign-callable~ 或 ~ffi/callback~; 如果 C 在自己起的线程上调用 (例如音频线程), 必须加 ~:collect-safe~.
+- ~ffi/with-layout~ 只接受一对 ~[pointer layout]~ 绑定; 要多个结构体就嵌套写, 不要写成 Clojure ~let~ 那样的多绑定向量.
+- L04-L07 课文件里各自有一个本地 ~clamp~, 是故意的: 那几课在教"纯函数可以在 REPL 里测", 还不引入 [[file:src/lesson/math.clj::(defn clamp][lesson.math]]. L13 起再用共享版本.
+
+对应源码: [[file:src/raylib/ffi.clj::(defn rgba][rgba]] · [[file:src/raylib/ffi.clj::(def camera2d-layout][camera2d-layout]] · [[file:src/raylib/ffi.clj::(def vector2-layout][vector2-layout]] · [[file:src/raylib/ffi.clj::(def render-texture-layout][render-texture-layout]] · [[file:src/raylib/ffi.clj::(def wave-layout][Wave/Sound/AudioStream layouts]] · [[file:src/raylib/ffi.clj::(ffi/defcfn set-audio-stream-callback "SetAudioStreamCallback"][音频绑定]].
+
+** Emacs 工作流
+
+Emacs 31 已经有 ~clojure-ts-mode~, CIDER, paredit, corfu, vertico, 外部工具 ~clj-kondo~ / ~clojure-lsp~ 也都在. 建议这样接:
+
+1. *先起 Jolt 的 nREPL* (在项目根目录): 运行 ~jolt nrepl-server~ (默认 7888, 并写 =.nrepl-port=). 不要用 ~cider-jack-in~, 它会启动 JVM Clojure, 然后报找不到 ~jolt/ffi~.
+2. Emacs 里 ~M-x cider-connect -> localhost:7888~ (或 ~cider-connect-clj~, 让它自动读 =.nrepl-port=).
+3. ~C-c C-k~ 加载当前文件, ~C-c C-c~ 求值当前顶层 form; 重新求值的函数下次调用即生效, 不用重启进程.
+4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test~.
+5. 需要跳转定义/重命名/格式化时, 可在 Clojure buffer 里 ~M-x eglot~ (用系统 ~clojure-lsp~); REPL 求值仍走 CIDER.
+
+其它编辑器一样: 先 ~jolt nrepl-server~, 再让客户端连 =.nrepl-port=. 不要 jack-in 出 JVM.
+
+所有课的游戏循环都在可启停的骨架里 (别在文件顶层开窗口). L01 例外: ~jolt -m l01-window~ 跑的是手写 ~raw-loop!~, 好让第一课还能看见 ~InitWindow~. REPL 里的 ~start!~ 从 L01 起就走骨架.
+
+#+begin_src clojure
+(require 'l02-input)
+(l02-input/start!)       ; 立即返回 future; 后台线程开窗口, 重复调用不会开第二个
+(l02-input/stop!)        ; 关窗口并 join 线程; 可重复调用
+
+(require '[lesson.runtime :as rt])
+(rt/status)              ; {:lesson :l02 :running true :paused false :state {...}}
+#+end_src
+
+~start!~ 不再阻塞 nREPL 请求线程; 不要在 REPL 里 deref 它返回的 future, 要停窗口就用 ~stop!~.
+
+*不要* 在 REPL 里 eval ~(-main)~: 它会阻塞 nREPL 请求线程, 且结尾的 ~shutdown-agents~ 会关掉服务器线程, 只能杀进程收场. REPL 里永远用 ~start!~ / ~stop!~. 也*不要* 从 nREPL 调用 ~l01-window/raw-loop!~, 理由相同.
+
+注意 Jolt 的 ~future~ 用真实 OS 线程 (FFI 会 pin 住 fiber 的 carrier, 所以不要用 fiber 跑游戏循环). 独立运行时 ~-main~ 结尾调用 ~(shutdown-agents)~ 才能让进程退出; *REPL 里不要调用它*, 会把 nREPL 的线程也关掉.
+
+** 共用运行骨架 (nREPL 驱动)
+
+raylib 一个进程只有一个窗口, 所以窗口, ~state~ atom, OS 线程和帧循环全部收在 [[file:src/lesson/runtime.clj::(defn- frame!][src/lesson/runtime.clj]] (~frame!~ 见源码链接), 每课不再重复. 一课的 "差异" 只有一个 spec:
+
+#+begin_src clojure
+(runtime/deflesson :l02
+  {:title         "Jolt + raylib - lesson 2"
+   :initial-state {:x 370.0 :y 195.0 :resets 0}
+   :update        update-state!   ; (state, dt) -> new state, 每帧调用
+   :draw          draw!           ; (state) -> 画一帧; 背景已由骨架清好
+   :footer        "LEFT/RIGHT: hold to move   R: reset once"})
+#+end_src
+
+默认值: ~:width~ 800, ~:height~ 450, ~:fps~ 60, ~:background rl/RAYWHITE~, ~:update~ 恒等, ~:draw~ 空. ~:footer~ 会用 ~MeasureText~ 自动居中. 骨架会在页脚后面统一追加 ~F: fullscreen~ / ~P: pause~, 所以课自己的 ~:footer~ 不要再写这两个键.
+
+需要 GPU 资源时用可选的 ~:setup~ / ~:teardown~ 钩子: ~setup~ 在窗口创建后调用, ~teardown~ 在关窗前调用, 所以纹理有上下文, ~stop!~ / ESC 都会释放. 钩子只在启动时取一次; spec 的 ~:update~ / ~:draw~ 仍然每帧重读.
+
+[[file:src/lesson/runtime.clj::(defmacro deflesson][deflesson]] 在 L01-L12 每一课里都生成同样的入口:
+
+#+begin_src clojure
+(require 'l02-input)
+(l02-input/start!)              ; 立即返回 future
+(l02-input/stop!)               ; 关窗, join, 可重复调用
+(require '[lesson.runtime :as rt])
+(rt/status)                     ; {:lesson :l02 :running true :paused false :state {...}}
+#+end_src
+
+也可以直接用 id 驱动: ~(rt/start! :l02)~ / ~(rt/stop!)~. ~jolt -m l02-input~ 仍可独立运行: 生成的 ~-main~ 只是 ~(rt/run-lesson! :l02)~. L01 的 ~-main~ 改跑 ~raw-loop!~, 见 README 第一课.
+
+*实时改代码*: 帧循环每帧重新读一次 spec, 所以 ~C-c C-k~ 重载课程文件后, 新的 ~update!~ / ~draw!~ 立刻生效, 不用关窗重启; REPL 里对应 ~(require 'l02-input :reload)~.
+
+骨架还统一处理: ESC / 关闭按钮退出, 只在窗口成功初始化后才 ~close-window~, 关窗异常不影响 ~running?~ 复位, ~:float~ 的 ~dt~ 转换. 帧循环里还统一处理 ~F~ 键: 所有课都能切换全屏. 每课仍然只按 spec 的虚拟分辨率 (默认 800x450) 画到一张 ~RenderTexture2D~, 骨架再用 ~DrawTexturePro~ 按当前窗口等比缩放、居中并留黑边贴到屏幕; ~lesson.viewport~ 同时把鼠标坐标反向映射回虚拟坐标, 所以画板光标和 HUD 不会缩在左上角. 每帧的 ~try/catch~ 把异常记进 ~(rt/status)~ 的 ~:error~ 字段、打印到控制台, 并在窗口底部画一条红色 banner; ~(rt/inspect)~ 给出 flags / error / state 键的紧凑快照, 所以 ~stop!~ 不会再悄悄吞掉绘制错误.
+
+*** P 暂停: 用 nREPL 改状态再继续
+
+帧循环一直画, 但暂停时不再推进物理/输入/音效, 所以 REPL 对 ~rt/state~ 的修改下一帧就能看到, 而且不会被 ~update~ 覆盖.
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt] 'l02-input)
+(l02-input/start!)
+(rt/status)              ; => {:lesson :l02 :running true :paused false :state {:x 370.0 ...}}
+
+(rt/pause!)              ; 等价于在窗口按 P; 也可以直接按 P
+(rt/status)              ; => :paused true, 画面变暗并显示 PAUSED
+(swap! rt/state assoc :x 100.0 :resets 42) ; 下一帧方块跳到 x=100
+(rt/status)              ; => :state {:x 100.0 :resets 42 ...}
+
+(rt/resume!)             ; 或再按一次 P; 从刚改过的状态继续
+#+end_src
+
+其他课直接改对应字段即可, 例如 Flappy 的分数和位置:
+
+#+begin_src clojure
+(require 'l10-flappy)
+(rt/start! :l10)
+(rt/pause!)
+(swap! rt/state assoc :score 10 :y 120.0 :v 0.0)
+(rt/resume!)
+#+end_src
+
+坦克则改嵌套 map:
+
+#+begin_src clojure
+(require 'l11-tanks)
+(rt/start! :l11)
+(rt/pause!)
+(swap! rt/state update-in [:player :x] + 100.0)
+(rt/resume!)
+#+end_src
+
+~(rt/pause!)~ / ~(rt/resume!)~ 是 ~P~ 键的 REPL 版本, ~(rt/toggle-pause!)~ 是按键处理用的开关. 暂停期间 ~F~ 全屏、ESC 退出、鼠标位置读取照常工作; 只有 spec 的 ~:update~ 被跳过, 所以不会重复播音效, 也不会推进 ~:t~ / 分数. 帧循环用 ~compare-and-set!~ 提交更新: 若 REPL 恰好在 update 期间改了状态, REPL 的值优先, 不会被旧状态覆盖.
+
+** showcase: 在 REPL 里选场景、改参数
+
+L13-L20 共用同一个场景注册表 ([[file:src/lesson/showcase.clj::(defmacro defshowcase][lesson.showcase/defshowcase]]; 选场 / 改参助手在 [[file:src/lesson/showcase.clj::(defn select][select!]], [[file:src/lesson/showcase.clj::(defn params!][params!]] 和 [[file:src/lesson/showcase.clj::(defn help!][sc/help!]]), 所以暂停后既能换场景, 也能改当前场景的参数, 下一帧立即生效:
+
+#+begin_src clojure
+(require '[lesson.runtime :as rt]
+         '[lesson.showcase :as sc]
+         '[lesson.catalog :as catalog])
+
+(rt/start! :l17)          ; 或 (require 'l17-shapes) (l17-shapes/start!)
+(rt/status)               ; {:lesson :l17 :running true :paused false :state {...}}
+(sc/current)              ; 当前场景 map
+
+(rt/pause!)               ; 冻结 :update / :t / 音效, 画面继续绘制
+(sc/select! 7)            ; 0-based: 第 8 个场景 "particles"
+(sc/params! assoc :count 32)
+(swap! rt/state update :t + 10.0)
+(sc/current)              ; 新场景 + 新参数已经在 state 里
+(sc/help!)                ; 打印 lesson / scene / source / fidelity / 按键
+(rt/inspect)              ; 紧凑快照: flags / error / state 键
+
+(rt/resume!)              ; 从改过的状态继续
+(rt/stop!)                ; 关窗; 可重复调用
+#+end_src
+
+~:params~ 属于当前场景; 切换场景会载入该场景的默认 ~:params~. ~showcase/select!~ 在暂停时也能用, 它直接 ~swap!~ ~rt/state~, 不会重启窗口. 独立运行用 ~jolt -m l17-shapes~, 入口只是 ~(rt/run-lesson! :l17)~. 重载顺序: ~raylib.ffi~ -> ~lesson.viewport~ -> ~lesson.gfx~ -> ~lesson.math~ / ~lesson.demos~ / ~lesson.models~ / ~lesson.sfx~ -> ~lesson.runtime~ -> ~lesson.showcase~ -> ~lesson.draw~ / ~lesson.texture~ / ~lesson.shader~ -> 受影响的课, 然后 ~stop!~ / ~start!~.
+
+** 覆盖报告
+
+每个场景的 ~:source~ 是上游示例目录里的相对名, 例如 ~"shapes/shapes_splines_drawing"~. [[file:src/lesson/demos.clj::(def demos][src/lesson/demos.clj]] 是 =vendor/raylib-6.0/examples/= 的纯数据索引, [[file:src/lesson/catalog.clj::(defn coverage][lesson.catalog]] 把两者 join 起来:
+
+#+begin_src clojure
+(require '[lesson.catalog :as catalog])
+(catalog/report!)
+;; {:total 217 :ported 68 :scenes 72 :ratio 0.313...
+;;  :fidelity {:sketch 0 :representative 69 :full 3}
+;;  :ported-fidelity {:sketch 0 :representative 65 :full 3}
+;;  :sources [...]
+;;  :unknown []
+;;  :by-category {:audio [7 11] :core [19 49] :models [6 30]
+;;                :others [0 3] :shaders [9 35] :shapes [9 41]
+;;                :text [8 16] :textures [10 32]}}
+#+end_src
+
+~[ported total]~ 表示"该类别有多少个上游示例被某个场景点名". 场景按诚实程度分三级: ~:full~ 是真实机制移植, ~:representative~ (默认) 用程序化素材展示同一效果, ~:sketch~ 只画外观. ~:fidelity~ 按场景计数, ~:ported-fidelity~ 按每个上游示例的最佳场景计数; 需要外部音乐/字体/模型/贴图文件的示例仍只进索引. 上游示例树变了就重跑 ~python3 scripts/gen-demos.py~.
+
+这是绑定覆盖指标, 不是学习进度. 主线学完 L01-L11 就算学完; 图鉴按需查阅.
+
+** 单元测试与调试
+
+#+begin_src bash
+jolt -M:test
+# -> Ran 67 tests containing 1200 assertions. 0 failures, 0 errors.
+clj-kondo --lint src lessons test
+# -> errors: 0, warnings: 0
+#+end_src
+
+=test/= 里的 ~clojure.test~ 覆盖:
+
+- ~raylib.ffi-test~: ~rgba~ 打包, 颜色常量, 各结构体大小/字段偏移, ABI 开关.
+- ~lesson.runtime-test~: 默认 spec, 注册表覆盖, ~status~ 非阻塞快照, F 键切换, P 键暂停 / REPL 改状态下一帧可见 / 恢复更新, 虚拟画布等比缩放 / 黑边 / 鼠标反向映射, render texture 绘制路径.
+- ~lesson.helpers-test~: ~cell-rect~ / ~point-on-ray~ / ~rotate-point~ 纯函数, 音频波形长度/范围/确定性.
+- ~lesson.models-test~: 模型注册表完整, 海鸥翅膀角度周期性/确定性, 拼错模型名会报错, 展示课选择是纯函数.
+- ~games-test~: 贪吃蛇转向/吃食/撞墙, 方块旋转/消行/硬降, Flappy 重力/碰撞/计分, 坦克移动/子弹/ AI /胜负, 以及终局时音效事件只播一次（不会卡在 :won / :game-over? 里反复响）.
+- ~lesson.math-test~: 标量/缓动端点, 颜色通道与 HSL 三原色, 向量/极坐标, 确定性噪声, 粒子老化/反弹/淡出. 它抓到过 ~ease-out-quad~ 和 ~hsl->rgba~ 的符号错误.
+- ~lesson.draw-test~: ~Vector2/3~, ~Rectangle~, ~Camera3D~, ~Texture2D~ 的写入与 ~let~ 风格宏, 少于两个控制点时不调用 spline FFI.
+- ~lesson.showcase-test~: 场景索引钳制, 数字键与 ~[~ / ~]~, 每场景 ~:params~ 加载, ~:update~ 钩子接到 ~dt~, 注册表往返, ~sc/help!~ 的场景描述.
+- ~lesson.catalog-test~: 217 个上游示例索引完整, ~:source~ join 的 coverage 报告, fidelity 拆分计数, 八个 showcase 各九个场景且 ~:source~ 都能在索引里找到.
+- ~lesson.spectrum-test~: FFT 冲激 / DC / 正弦, Blackman 窗, dB 映射与 0.8/0.2 平滑递推.
+- ~l20-audio-test~: ADSR 状态机, 混音失真符号, 包络曲线, 九场 fidelity / source 完整性.
+- ~lesson.registration-test~: 20 课全部注册, spec 与 REPL/CLI 入口完整, 场景元数据合法.
+- ~docs-test~: README / HACKING 的 ~file:~ 链接与字面搜索锚点全部可解析.
+
+~deps.edn~ 的 ~:test~ alias 同时加 ~test/= 到 classpath 并设置 ~-m test-runner~, runner 汇总 ~run-tests~ 的结果后用退出码报告失败. 测试读写的是纯函数, 不创建窗口, 所以能在 CI / nREPL 里直接跑; REPL 里也能 ~(require 'games-test) (clojure.test/run-tests 'games-test)~ 只跑游戏逻辑.
+
+另外两个脚本负责守住 FFI 和文档, 都不需要窗口或音频设备:
+
+#+begin_src bash
+python3 scripts/check-ffi.py           # 名称 + 标量签名 vs raylib.h
+python3 scripts/check-readme-links.py  # file: 链接 + 字面锚点
+#+end_src
+
+~check-ffi.py~ 跳过按值结构体/callback 这类 Jolt 签名故意不同于 C 拼写的绑定, 标量绑定会逐项检查 arity 与类型; 结构体布局仍由 ~raylib.ffi-test~ 在加载时验证.
+
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试要先 ~(require 'l01-window ... 'l20-audio)~ 把课注册进 ~rt/specs~ (否则 ~start!~ 会报 ~Unknown lesson id~), 然后依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
+
+** 加一课 / 加一条绑定
+
+主线课 (L01-L12):
+
+1. 复制最像的一课, 例如 =lessons/l02_input.clj= → =lessons/l21_xxx.clj=.
+2. 命名空间改成 ~l21-xxx~ (文件名用下划线, ns 用连字符).
+3. ~(runtime/deflesson :l21 { ... })~; ~:update~ / ~:draw~ 保持纯逻辑 + 绘图分离.
+4. 把 ~[:l21 'l21-xxx]~ 加进 [[file:test/lesson/registration_test.clj::(def lesson-pairs][test/lesson/registration_test.clj]] 的 ~lesson-pairs~.
+5. 纯函数写进 =test/=, 不要开窗口. README 加一节说明 + 作业.
+6. ~jolt -M:test~ 和 ~clj-kondo --lint src lessons test~.
+
+图鉴课用 ~showcase/defshowcase~, 每个场景一张 map (~:name~ / ~:source~ / ~:params~ / ~:draw~), ~:source~ 必须能在 [[file:src/lesson/demos.clj::(def demos][lesson.demos]] 里 join 到. 加完跑 ~(catalog/report!)~ 看 ~:unknown~ 是否为空.
+
+加绑定: 对照 =vendor/raylib-6.0/src/raylib.h=, 在 [[file:src/raylib/ffi.clj::(ffi/defcfn draw-rectangle "DrawRectangle"][ffi.clj]] 抄一条邻近的 ~defcfn~, ~Color~ 写 ~:uint~, ~float~ 参数记得 ~(float ...)~. 然后 ~python3 scripts/check-ffi.py~. 不要把 keyword 包装塞进这个文件. 逐步例子见 README 的「实习：加一条 defcfn」.
+
+** 发布可执行文件
+
+一条命令即可 (脚本会先确保 =.so= / =.a= 都在):
+
+#+begin_src bash
+bash scripts/build-game.sh
+# -> dist/jolt-raylib   (约 20 MB, ELF)
+./dist/jolt-raylib       # 和 jolt -m l02-input 行为一致, ESC 退出
+#+end_src
+
+原理: ~jolt build~ 把 Chez/Jolt 运行时 + 课程代码 AOT 编译成原生二进制, 并按 =deps.edn= 的 ~:static {:archive "native/libraylib.a"}~ 把 raylib 整个链进去. 目标机器 *不需要* ~jolt~, 源码, ~nrepl~, 也不需要 =native/libraylib.so=; 实测把 =dist/jolt-raylib= 单独拷到 =/tmp= 仍能开窗运行.
+
+但 raylib 依赖的 ~libX11~ / ~libGLX~ / ~libGLU~ / ~libasound~ 等仍是普通系统动态库 (用 ~ldd dist/jolt-raylib~ 查看). 所以:
+
+- 适合发布到同世代 glibc 的 Linux 桌面; 跨发行版最好在目标发行版 (或容器) 里重跑脚本.
+- 换入口/输出: ~ENTRY=l03-game OUT=dist/my-game bash scripts/build-game.sh~; showcase 也一样, 例如 ~ENTRY=l17-shapes OUT=dist/l17-shapes bash scripts/build-game.sh~.
+- 想再小一点: ~bash scripts/build-game.sh --opt --boot small~ (实测约 13 MB, 启动略慢).
+- *不要* ~strip dist/jolt-raylib~: Jolt 把 boot payload 附在 ELF 尾部, strip 后运行会报 ~boot payload not found~.
+
+** 故障排查
+
+- 窗口立刻退出 / ~raylib could not open a window~: nREPL 或 shell 没有 ~DISPLAY~. 在有桌面的终端里起 ~jolt nrepl-server~.
+- ~invalid foreign-procedure argument~: 多半是 C ~float~ 收到了整数字面量. 写成 ~(float 60)~ 或 ~60.0~.
+- REPL 卡住、之后连不上: 误 eval 了 ~(-main)~ 或 deref 了 ~start!~ 的 future. 杀进程, 重新 ~jolt nrepl-server~.
+- 重载后没变化: 先 reload 依赖 (见上面的重载顺序), 再 reload 课文件. ~:setup~ 只在启动时跑, 改纹理/shader 资源通常要 ~stop!~ / ~start!~.
+- 没声音: 查 ALSA / PipeWire; L06/L20 的 ~:teardown~ 必须跑完才能再次 ~start!~.
+- ~Unknown lesson id~: 还没 ~(require 'lNN-xxx)~, 注册表是空的.
+
+** 进阶参考
+
+社区已有完整绑定 (19 个模块, 187 个示例): [[https://github.com/jlt-commons/raylib-jlt][raylib-jlt]] 以及示例库: [[https://github.com/jlt-commons/raylib-jolt-demo][raylib-jolt-demo]] (在线 gallery: [[https://jlt-commons.github.io/raylib-jolt-demo/][demo pages]]). 本课程先自己写最小绑定以理解 FFI; L13-L20 按 raylib 示例类别做成模块化图鉴, 并用 [[file:src/lesson/demos.clj::(def demos][lesson.demos]] 收录 vendored raylib 6.0 的 217 个示例作为覆盖清单. 后面可以直接借社区绑定的实现来补齐需要外部素材的示例.
+
+Jolt FFI 文档: [[https://jolt-lang.net/docs/native-interop.html][native-interop]]. raylib API: [[https://www.raylib.com/cheatsheet/cheatsheet.html][cheatsheet]].

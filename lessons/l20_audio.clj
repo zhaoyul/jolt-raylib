@@ -4,16 +4,13 @@
      jolt -m l20-audio
      (require 'l20-audio) (l20-audio/start!) (l20-audio/stop!)
 
-   Nine scenes cover the raudio demos with generated assets only: loading and
-   playing sounds, volume/pitch/pan, overlapping sounds, a real ADSR stream,
-   positioning, raw stream callbacks, transport, a real mixed processor and a
-   real FFT visualiser. Every sound is generated as PCM in Clojure; :setup owns
-   the audio device, streams and callback arena; :teardown releases them.
+   Gallery of raudio. Featured scene: envelope (`4`, :full) — a real ADSR
+   state machine drives a raw stream. Sounds fire from `:update` only, so
+   pause does not replay. The mixed callback is global: every scene resets
+   its exponent to 1.0 so leaving distortion restores a clean mix.
 
-   Sound events are played once, from :update only. Pausing freezes :update,
-   so a sound never repeats while you edit state in the nREPL. The mixed
-   callback is global: every scene resets its exponent to 1.0 before doing
-   anything else, so leaving the distortion scene restores the clean mix."
+   Homework: change ADSR from the REPL and hear it; add a fourth waveform
+   to the raw-stream scene."
   (:require [jolt.ffi :as ffi]
             [lesson.math :as m]
             [lesson.runtime :as rt]
@@ -538,7 +535,7 @@
    :background rl/RAYWHITE
    :setup setup!
    :teardown teardown!
-   :footer "1-9: scene   [ ]: cycle   SPACE: trigger sound   P: pause (no replay)"})
+   :footer "1-9: scene   [ ]: cycle   SPACE: trigger sound   (pause: no replay)"})
 
 (comment
   (start!)

@@ -39,6 +39,19 @@
         (when wrap (set-wrap! texture wrap))
         texture))))
 
+(defn load-file!
+  "LoadTexture from a relative path. cwd is the project root when you
+   `jolt -m` / start the nREPL there. Returns the same map as `load-rgba!`;
+   `:id` is 0 if the file was missing."
+  [path]
+  (ffi/with-layout [tex rl/texture-layout]
+    (rl/load-texture path tex)
+    {:id (ffi/read-field tex rl/texture-layout :id)
+     :width (ffi/read-field tex rl/texture-layout :width)
+     :height (ffi/read-field tex rl/texture-layout :height)
+     :mipmaps (ffi/read-field tex rl/texture-layout :mipmaps)
+     :format (ffi/read-field tex rl/texture-layout :format)}))
+
 (defn image->texture!
   "Call `make-image` with a fresh Image* storage pointer, upload the result and
    unload the CPU-side image. The returned map owns only the GPU texture."

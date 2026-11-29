@@ -4,11 +4,12 @@
      jolt -m l16-textures
      (require 'l16-textures) (l16-textures/start!) (l16-textures/stop!)
 
-   The upstream textures examples split into CPU-side Image work (generate,
-   process, draw pixels) and GPU-side Texture2D work (filters, blend modes,
-   sprite sheets, render targets, parallax and source/destination rectangles).
-   All assets are generated in memory; :setup uploads them and :teardown frees
-   every GPU texture."
+   Gallery of Image / Texture2D. Featured scene: filters/wrap (`5`) —
+   LoadTexture of assets/l16-checker.png (run from the project root).
+   Sprite sheet (`4`) is still the generated L05 creature.
+
+   Homework: add a `:fps` param to the sprite scene and change it from
+   the REPL; default the filter scene to TEXTURE-FILTER-POINT."
   (:require [jolt.ffi :as ffi]
             [l05-sprites :as sprites]
             [lesson.gfx :as gfx]
@@ -61,10 +62,15 @@
            (rl/image-draw-text img "ImageDrawText" 165 135 16 rl/DARKGRAY)))
 
    :checker
-   (texture/load-rgba! (texture/checker-bytes 256 256 32 rl/BLUE rl/YELLOW)
-                       256 256
-                       :filter rl/TEXTURE-FILTER-LINEAR
-                       :wrap rl/TEXTURE-WRAP-REPEAT)
+   (let [tex (texture/load-file! "assets/l16-checker.png")]
+     (if (pos? (int (:id tex 0)))
+       (do (texture/set-filter! tex rl/TEXTURE-FILTER-LINEAR)
+           (texture/set-wrap! tex rl/TEXTURE-WRAP-REPEAT)
+           tex)
+       (texture/load-rgba! (texture/checker-bytes 256 256 32 rl/BLUE rl/YELLOW)
+                           256 256
+                           :filter rl/TEXTURE-FILTER-LINEAR
+                           :wrap rl/TEXTURE-WRAP-REPEAT)))
 
    :stripes
    (texture/load-rgba! (texture/stripe-bytes 256 180 32 rl/SKYBLUE rl/WHITE)
@@ -162,15 +168,16 @@
 
 (defn draw-filter!
   [{:keys [params]}]
-  (rl/draw-text "Q/W: point-linear filter   E/T: clamp-repeat wrap"
+  (rl/draw-text "LoadTexture assets/l16-checker.png   Q/W filter   E/T wrap"
                 20 50 18 rl/DARKGRAY)
   (rl/draw-text (str "filter=" (if (= rl/TEXTURE-FILTER-POINT (:filter params))
                                  "POINT" "LINEAR")
                      "  wrap=" (if (= rl/TEXTURE-WRAP-CLAMP (:wrap params))
-                                 "CLAMP" "REPEAT"))
+                                 "CLAMP" "REPEAT")
+                     "  id=" (get-in @resources [:checker :id]))
                 20 85 20 rl/RED)
   (when-let [t (:checker @resources)]
-    (texture/draw-pro! t 0 0 256 256 100 140 600 300 0.0)))
+    (texture/draw-pro! t 0 0 (:width t) (:height t) 100 140 600 300 0.0)))
 
 (defn update-blend
   [state _]
@@ -283,7 +290,7 @@
    :background rl/RAYWHITE
    :setup setup!
    :teardown teardown!
-   :footer "1-9: scene   [ ]: cycle   Q/W/E/T: tune   P: pause"})
+   :footer "1-9: scene   [ ]: cycle   Q/W/E/T: tune"})
 
 (comment
   (start!)

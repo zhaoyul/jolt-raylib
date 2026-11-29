@@ -3,6 +3,7 @@
   (:require [clojure.test :as t]
              docs-test
              games-test
+             l18-picking-test
              l20-audio-test
              lesson.catalog-test
              lesson.draw-test
@@ -29,5 +30,6 @@
                                'lesson.registration-test
                                'l20-audio-test
                                'docs-test
-                               'games-test)]
+                               'games-test
+                               'l18-picking-test)]
     (System/exit (if (zero? (+ fail error)) 0 1))))

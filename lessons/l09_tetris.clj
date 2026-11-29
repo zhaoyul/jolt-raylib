@@ -7,7 +7,10 @@
     (require 'l09-tetris)
     (l09-tetris/start!)     ; future returns immediately
     (l09-tetris/stop!)
-    (l09-tetris/clear-lines (vec (repeat 180 1)))"
+    (l09-tetris/clear-lines (vec (repeat 180 1)))
+
+  Homework: draw a ghost piece at the hard-drop row; C holds/swaps a
+  piece; REPL-assert a two-line clear."
   (:require [lesson.gfx :as gfx]
             [lesson.sfx :as sfx]
             [raylib.ffi :as rl]
@@ -206,10 +209,10 @@
                       :when (= color-id (nth board i))]
                   [(mod i cols) (quot i cols)])]
       (gfx/draw-cells! cells cell ox oy (nth piece-colors (dec color-id)))))
-  (gfx/draw-cells! (map (fn [[cx cy]]
-                          [(+ cx (:x piece)) (+ cy (:y piece))])
-                        (piece-cells piece))
-                   cell ox oy (nth piece-colors (kind-index (:kind piece))))
+  (doseq [[cx cy] (piece-cells piece)]
+    (gfx/draw-rounded-cell! (+ cx (:x piece)) (+ cy (:y piece))
+                           cell ox oy 0.35
+                           (nth piece-colors (kind-index (:kind piece)))))
   (rl/draw-text (str "next: " (name next)) 550 100 20 rl/DARKGRAY)
   (rl/draw-text (str "score " score) 550 150 20 rl/DARKGRAY)
   (rl/draw-text (str "lines " lines) 550 180 20 rl/DARKGRAY)
@@ -225,6 +228,11 @@
    :draw draw!
    :footer "left/right: move   up: rotate   down: soft   space: hard   R: restart"
    :setup (fn [] (sfx/setup! {:lock [220 0.07 :flat]
-                             :clear [660 0.2 :up]
-                             :top [120 0.3 :down]}))
+                              :clear [660 0.2 :up]
+                              :top [120 0.3 :down]}))
    :teardown sfx/teardown!})
+
+(comment
+  (start!)
+  (stop!)
+  )

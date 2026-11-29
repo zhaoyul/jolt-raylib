@@ -4,10 +4,11 @@
      jolt -m l15-text
      (require 'l15-text) (l15-text/start!) (l15-text/stop!)
 
-   DrawText vs DrawTextEx vs DrawTextPro, an input box, wrapping and bounds,
-   line spacing, a writing animation, coloured inline segments and font
-   texture filters. The default Font is struct-by-value: one storage pointer
-   is allocated in :setup and reused by every scene."
+   Gallery of text APIs. Featured scene: input box (`4`) — GetCharPressed
+   into a string, BACKSPACE deletes. The default Font is allocated once
+   in `:setup` and passed by value.
+
+   Homework: cap input length; rotate DrawTextPro with Q/E."
   (:require [clojure.string :as str]
             [jolt.ffi :as ffi]
             [lesson.draw :as draw]
@@ -246,7 +247,7 @@
    :background rl/RAYWHITE
    :setup setup-font!
    :teardown teardown-font!
-   :footer "1-9: scene   [ ]: cycle   Q/E: tune   P: pause"})
+   :footer "1-9: scene   [ ]: cycle   Q/E: tune"})
 
 (comment
   (start!)

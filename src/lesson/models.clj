@@ -3,19 +3,19 @@
 
    A model is just a function of one plain map, e.g.
 
-     {:x 160.0 :y 200.0 :angle 0.0 :phase 0.42 :scale 1.0 :color rl/YELLOW}
+     {:x 160.0 :y 200.0 :angle 0.0 :phase 0.42 :scale 1.0 :v 0.0 :color rl/YELLOW}
 
    Drawing stays out of the lessons: L10 and L11 pick a model from `models`,
    the gallery in L12 shows every model on its own. Animation comes from
-   `:phase` (elapsed seconds) supplied by the game; a model stores no state, so
-   `step-world` stays pure and the same model can be reused anywhere.
+   `:phase` (elapsed seconds) and `:v` (vertical speed) supplied by the game;
+   a model stores no state, so `step-world` stays pure.
 
    Models describe their parts in local coordinates (forward = +x) and use
-   `lesson.gfx/rotate-point` to place them. That keeps the shapes readable as
-   data instead of a pile of screen-space numbers.
+   `lesson.gfx/rotate-point` to place them.
 
    These functions are only safe inside Begin/EndDrawing, because they call
-   raylib. The small helpers (`gull-wing-angle`, `models`) are pure and tested."
+   raylib. The small helpers (`gull-wing-angle`, `tilt-deg`, `models`) are
+   pure and tested."
   (:require [jolt.ffi :as ffi]
             [lesson.gfx :as gfx]
             [raylib.ffi :as rl]))
@@ -29,16 +29,22 @@
   [phase]
   (* 38.0 (Math/sin (* two-pi 2.2 (double phase)))))
 
-;; A small palette: a grey-backed gull with a white belly, dark wing tips and
-;; an orange bill. Named constants make the drawing code read like a recipe.
-(def gull-body (rl/rgba 226 233 240 255))
-(def gull-belly (rl/rgba 250 251 252 255))
-(def gull-outline (rl/rgba 118 132 148 255))
-(def gull-wing (rl/rgba 241 245 249 255))
-(def gull-wing-far (rl/rgba 176 188 200 255))
-(def gull-wing-tip (rl/rgba 66 78 92 255))
-(def gull-beak (rl/rgba 255 166 44 255))
-(def gull-beak-tip (rl/rgba 188 94 24 255))
+(defn tilt-deg
+  "Pure: nose-down tilt in degrees from vertical speed. Positive `v` is
+   falling (screen y grows downward), which rotates the bird clockwise."
+  [v]
+  (max -40.0 (min 48.0 (* (double (or v 0.0)) 0.09))))
+
+;; Grey-backed gull: white belly, dark primaries, orange bill.
+(def gull-body (rl/rgba 210 220 230 255))
+(def gull-back (rl/rgba 168 184 198 255))
+(def gull-belly (rl/rgba 248 250 252 255))
+(def gull-outline (rl/rgba 90 104 118 255))
+(def gull-wing (rl/rgba 236 242 247 255))
+(def gull-wing-far (rl/rgba 150 164 178 255))
+(def gull-wing-tip (rl/rgba 48 58 70 255))
+(def gull-beak (rl/rgba 255 158 36 255))
+(def gull-beak-lower (rl/rgba 220 110 24 255))
 
 ;; ---------------------------------------------------------------------------
 ;; Birds
@@ -46,62 +52,70 @@
 
 (defn draw-ball-bird!
   "The original L10 bird: a seven-sided polygon. Kept so students can compare
-   'good enough placeholder' with the gull below."
-  [{:keys [x y color radius]}]
-  (ffi/with-layout [p rl/vector2-layout]
-    (ffi/write-field p rl/vector2-layout :x (float x))
-    (ffi/write-field p rl/vector2-layout :y (float y))
-    (rl/draw-poly p 7 (float (or radius 12.0)) (float 15) (or color rl/YELLOW))))
+   'good enough placeholder' with the gull below. A tiny beak and eye make
+   the facing direction obvious."
+  [{:keys [x y color radius v]}]
+  (let [r (float (or radius 12.0))
+        tilt (tilt-deg v)
+        p (fn [lx ly] (gfx/rotate-point x y tilt [lx ly]))]
+    (ffi/with-layout [c rl/vector2-layout]
+      (ffi/write-field c rl/vector2-layout :x (float x))
+      (ffi/write-field c rl/vector2-layout :y (float y))
+      (rl/draw-poly c 7 r (float tilt) (or color rl/YELLOW)))
+    (gfx/draw-triangle! (p (* r 0.45) (* r -0.22))
+                        (p (* r 1.35) 0.0)
+                        (p (* r 0.45) (* r 0.28))
+                        (rl/rgba 255 150 40 255))
+    (let [[ex ey] (p (* r 0.2) (* r -0.32))]
+      (gfx/fill-circle! ex ey (* r 0.2) rl/BLACK)
+      (gfx/fill-circle! (+ ex (* r 0.07)) (- ey (* r 0.07)) (* r 0.07) rl/WHITE))))
 
-(defn- draw-wing!
-  "One tapered wing: main triangle, dark outer third and a feather line."
-  [s shoulder [ax ay] [bx by] angle color tip-color]
-  (let [[sx sy] shoulder
-        tip (gfx/point-on-ray sx sy angle (* 20.0 s))
-        inner (gfx/point-on-ray sx sy angle (* 13.0 s))
-        [ox oy] (gfx/rotate-point (first inner) (second inner)
-                                  angle [0.0 (* 2.5 s)])
-        feather (gfx/point-on-ray sx sy (- angle 7.0) (* 17.0 s))]
-    (gfx/draw-triangle! [ax ay] [bx by] tip color)
-    (gfx/draw-triangle! inner tip [ox oy] tip-color)
-    (gfx/draw-segment! inner feather 0.8 tip-color)))
+(defn- draw-gull-wing!
+  "Side-view wing: a tapered triangle whose tip flaps in Y around `shoulder`."
+  [p shoulder-local tip-y color tip-color]
+  (let [root-a (p (mapv + shoulder-local [-3.0 1.5]))
+        root-b (p (mapv + shoulder-local [7.0 1.0]))
+        tip (p (mapv + shoulder-local [4.0 tip-y]))
+        primary (p (mapv + shoulder-local [9.0 (* 0.55 tip-y)]))]
+    (gfx/draw-triangle! root-a root-b tip color)
+    (gfx/draw-triangle! root-b tip primary tip-color)))
 
 (defn draw-gull!
-  "A grey-backed gull: layered body, wedge tail, tapered flapping wings,
-   orange bill and a small eye. Default colours work on both the sky-blue
-   game and the dark gallery. `:phase` drives the wings; `:scale` is only for
-   the gallery's big preview."
-  [{:keys [x y phase color scale]
-    :or {phase 0.0 scale 1.0 color gull-body}}]
-  (let [s (double scale)
-        ;; Both wings beat together; screen y grows downward, hence the minus.
-        sweep (- (gull-wing-angle phase))
-        pt (fn [[lx ly]] [(+ x (* lx s)) (+ y (* ly s))])
-        shoulder-up (pt [-2.0 -3.0])
-        shoulder-down (pt [-2.0 3.0])]
-    ;; far wing first, then tail / body / head, then the near wing on top
-    (draw-wing! s shoulder-up (pt [-5.0 -5.0]) (pt [4.0 -2.0])
-                sweep gull-wing-far gull-wing-tip)
-    (gfx/draw-triangle! (pt [-13.0 0.0]) (pt [-24.0 -5.0])
-                        (pt [-22.0 4.0]) color)
-    (rl/draw-ellipse (float x) (float (+ y (* 2.0 s)))
-                     (float (* 12.0 s)) (float (* 4.0 s)) gull-belly)
-    (rl/draw-ellipse (float x) (float y)
-                     (float (* 15.0 s)) (float (* 7.5 s)) color)
-    (rl/draw-ellipse-lines (float x) (float y)
-                           (float (* 15.0 s)) (float (* 7.5 s)) gull-outline)
-    (let [[hx hy] (pt [13.0 -6.0])]
-      (rl/draw-circle (int hx) (int hy) (float (* 5.0 s)) color)
-      (gfx/draw-triangle! (pt [17.0 -6.0]) (pt [26.0 -3.0])
-                          (pt [17.0 -1.0]) gull-beak)
-      (gfx/draw-triangle! (pt [23.0 -4.0]) (pt [26.0 -3.0])
-                          (pt [23.0 -2.0]) gull-beak-tip)
-      (let [[ex ey] (pt [15.0 -8.0])]
-        (rl/draw-circle (int ex) (int ey) (float (* 1.5 s)) rl/BLACK)
-        (rl/draw-circle (int (+ ex (* 0.5 s))) (int (- ey (* 0.5 s)))
-                        (float (* 0.5 s)) rl/WHITE)))
-    (draw-wing! s shoulder-down (pt [-5.0 5.0]) (pt [4.0 2.0])
-                sweep gull-wing gull-wing-tip)))
+  "Side-view gull that still reads at Flappy's 12px radius: a tilted capsule
+   body, one flapping wing, a wedge tail, an orange bill and a large eye.
+   `:v` (px/s, down positive) pitches the whole bird; `:phase` flaps the wing."
+  [{:keys [x y phase color scale radius v]
+    :or {phase 0.0 scale 1.0 radius 12.0 v 0.0 color gull-body}}]
+  (let [s (double (* (double scale) (/ (double radius) 12.0)))
+        tilt (tilt-deg v)
+        p (fn [[lx ly]] (gfx/rotate-point x y tilt [(* lx s) (* ly s)]))
+        up (gull-wing-angle phase)
+        ;; +38° lift -> tip at local y -11 (screen up). Cosine keeps a nice arc.
+        tip-y (* -11.0 (/ up 38.0))]
+    ;; far wing first so the body occludes it
+    (draw-gull-wing! p [-1.0 2.0] (* 0.75 tip-y) gull-wing-far gull-wing-tip)
+    ;; tail fan
+    (gfx/draw-triangle! (p [-11.0 0.0]) (p [-22.0 -7.0]) (p [-16.0 0.5]) gull-back)
+    (gfx/draw-triangle! (p [-11.0 0.0]) (p [-21.0 6.0]) (p [-16.0 1.5]) gull-wing-far)
+    ;; body capsule + belly
+    (gfx/draw-rounded-box! {:x x :y y :w (* 26.0 s) :h (* 15.0 s)
+                            :angle tilt :radius (* 7.5 s) :color color})
+    (let [[bx by] (p [1.0 3.0])]
+      (gfx/draw-rounded-box! {:x bx :y by :w (* 16.0 s) :h (* 8.0 s)
+                              :angle tilt :radius (* 4.0 s) :color gull-belly}))
+    ;; head
+    (let [[hx hy] (p [10.0 -2.5])]
+      (gfx/fill-circle! hx hy (* 5.8 s) color))
+    ;; bill: upper mandible + darker lower
+    (gfx/draw-triangle! (p [14.0 -4.2]) (p [25.0 -1.2]) (p [14.0 0.4]) gull-beak)
+    (gfx/draw-triangle! (p [14.0 0.0]) (p [22.5 1.8]) (p [14.0 2.6]) gull-beak-lower)
+    ;; eye
+    (let [[ex ey] (p [11.5 -4.2])]
+      (gfx/fill-circle! ex ey (* 2.3 s) rl/WHITE)
+      (gfx/fill-circle! (+ ex (* 0.35 s)) ey (* 1.45 s) rl/BLACK)
+      (gfx/fill-circle! (+ ex (* 0.7 s)) (- ey (* 0.55 s)) (* 0.55 s) rl/WHITE))
+    ;; near wing on top
+    (draw-gull-wing! p [0.0 0.5] tip-y gull-wing gull-wing-tip)))
 
 ;; ---------------------------------------------------------------------------
 ;; Tanks
@@ -115,54 +129,56 @@
   (gfx/draw-arrow! x y angle 30.0 rl/BLACK))
 
 (defn draw-detailed-tank!
-  "Top-down tank built from local parts: road wheels inside rounded tracks,
-   a sloped hull, a turret ring and hatch, a barrel with a muzzle brake and
-   an antenna. `p` rotates a local point, so `:angle` still means 'degrees,
-   0 = right' exactly as in the pure game logic."
+  "Top-down tank with a readable silhouette at game scale (~28px hitbox):
+   dark tracks, four road wheels a side, a coloured hull and turret, a
+   barrel with a muzzle brake. Local +x is forward, matching `:angle`."
   [{:keys [x y angle color scale]
     :or {angle 0.0 scale 1.0 color rl/BLUE}}]
   (let [s (double scale)
         a (double angle)
         p (fn [[lx ly]] (gfx/rotate-point x y a [(* lx s) (* ly s)]))
-        shadow (rl/rgba 0 0 0 60)
-        track (rl/rgba 58 64 62 255)
-        wheel (rl/rgba 128 136 132 255)
-        dark (rl/rgba 22 26 24 255)
-        highlight (rl/rgba 255 255 255 80)]
-    ;; soft drop shadow
-    (gfx/draw-rounded-box! {:x (+ x (* 3.0 s)) :y (+ y (* 3.0 s))
-                            :w (* 34.0 s) :h (* 30.0 s)
-                            :angle a :radius (* 6.0 s) :color shadow})
-    ;; two tracks, each with five road wheels
+        rubber (rl/rgba 32 34 32 255)
+        steel (rl/rgba 58 62 58 255)
+        wheel (rl/rgba 86 90 84 255)
+        rim (rl/rgba 22 24 22 255)
+        barrel (rl/rgba 28 30 28 255)
+        hatch (rl/rgba 18 20 18 255)
+        hull-shade (rl/rgba 16 18 20 255)]
+    ;; tracks (drawn first, wider than the hull)
     (doseq [side [-1.0 1.0]]
-      (let [[tx ty] (p [0.0 (* 13.0 side)])]
-        (gfx/draw-rounded-box! {:x tx :y ty :w (* 34.0 s) :h (* 9.0 s)
-                                :angle a :radius (* 4.0 s) :color track})
-        (doseq [i (range 5)]
-          (let [[wx wy] (p [(* (+ -12.0 (* 6.0 i)) s) (* 13.0 side)])]
-            (rl/draw-circle (int wx) (int wy) (float (* 2.2 s)) wheel)))))
-    ;; hull and a lighter sloped front plate
-    (gfx/draw-rounded-box! {:x x :y y :w (* 30.0 s) :h (* 19.0 s)
-                            :angle a :radius (* 5.0 s) :color color})
-    (gfx/draw-triangle! (p [14.0 -8.0]) (p [19.0 0.0])
-                        (p [14.0 8.0]) highlight)
-    ;; turret ring, turret, hatch
-    (let [[tx ty] (p [0.0 0.0])]
-      (gfx/draw-ring! {:x tx :y ty :inner (* 7.5 s) :outer (* 8.5 s)
-                       :start 0.0 :end 360.0 :segments 20 :color dark})
-      (rl/draw-circle (int tx) (int ty) (float (* 8.0 s)) color)
-      (let [[hx hy] (p [-2.0 0.0])]
-        (rl/draw-circle (int hx) (int hy) (float (* 3.0 s)) dark)
-        (rl/draw-circle (int hx) (int hy) (float (* 1.4 s)) highlight)))
-    ;; barrel, muzzle brake and a thin highlight along the barrel
-    (let [[bx by] (p [20.0 0.0])]
-      (gfx/draw-rounded-box! {:x bx :y by :w (* 24.0 s) :h (* 5.0 s)
-                              :angle a :radius (* 2.0 s) :color dark}))
-    (let [[mx my] (p [33.0 0.0])]
-      (gfx/draw-rounded-box! {:x mx :y my :w (* 5.0 s) :h (* 7.0 s)
-                              :angle a :radius (* 2.0 s) :color dark}))
-    (gfx/draw-segment! (p [9.0 -1.5]) (p [30.0 -1.5]) 1.0 highlight)
-    (gfx/draw-segment! (p [-6.0 -5.0]) (p [-11.0 -13.0]) 1.0 dark)))
+      (let [[tx ty] (p [0.0 (* 12.0 side)])]
+        (gfx/draw-rotated-rect! {:x tx :y ty :w (* 36.0 s) :h (* 9.0 s)
+                                 :angle a :color rubber})
+        (gfx/draw-rotated-rect! {:x tx :y ty :w (* 32.0 s) :h (* 4.0 s)
+                                 :angle a :color steel}))
+      (doseq [i (range 4)]
+        (let [[wx wy] (p [(+ -12.0 (* 8.0 i)) (* 12.0 side)])]
+          (gfx/fill-circle! wx wy (* 3.6 s) rim)
+          (gfx/fill-circle! wx wy (* 2.4 s) wheel))))
+    ;; hull: dark under-plate then body colour
+    (gfx/draw-rotated-rect! {:x x :y y :w (* 28.0 s) :h (* 18.0 s)
+                             :angle a :color hull-shade})
+    (gfx/draw-rotated-rect! {:x x :y y :w (* 26.0 s) :h (* 16.0 s)
+                             :angle a :color color})
+    ;; sloped front (darker chevron pointing forward)
+    (gfx/draw-triangle! (p [8.0 -7.0]) (p [15.5 0.0]) (p [8.0 7.0]) hull-shade)
+    ;; turret
+    (let [[tx ty] (p [2.0 0.0])]
+      (gfx/fill-circle! tx ty (* 8.6 s) hull-shade)
+      (gfx/fill-circle! tx ty (* 7.6 s) color)
+      (let [[hx hy] (p [0.5 0.0])]
+        (gfx/fill-circle! hx hy (* 3.0 s) hatch)
+        (gfx/fill-circle! (+ hx (* 0.8 s)) (- hy (* 0.8 s)) (* 0.9 s)
+                          (rl/rgba 255 255 255 70))))
+    ;; barrel + muzzle brake, pivoted on the turret
+    (let [[bx by] (p [16.0 0.0])]
+      (gfx/draw-rotated-rect! {:x bx :y by :w (* 20.0 s) :h (* 3.6 s)
+                               :angle a :color barrel}))
+    (let [[mx my] (p [27.0 0.0])]
+      (gfx/draw-rotated-rect! {:x mx :y my :w (* 5.0 s) :h (* 6.2 s)
+                               :angle a :color barrel}))
+    ;; antenna
+    (gfx/draw-segment! (p [-1.0 -4.0]) (p [-4.0 -13.0]) 1.4 hatch)))
 
 ;; ---------------------------------------------------------------------------
 ;; Registry: one map, one dispatch function

@@ -9,7 +9,11 @@
 
   WASD / arrow keys move the player around a 2400x1600 world while the camera
   follows. Q / E zoom out / in, R resets. Loop plumbing lives in
-  `lesson.runtime`; this file only supplies state, update and draw."
+  `lesson.runtime`; this file only supplies state, update and draw.
+  Camera2D layout lives in `raylib.ffi`, this file only fills fields.
+
+  Homework: add `:rotation` and two keys to spin the camera; draw a
+  world-space door that sets an `inside` HUD; probe `clamp` in the REPL."
   (:require [jolt.ffi :as ffi]
             [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
@@ -101,3 +105,9 @@
    :update update-state!
    :draw draw!
    :footer "WASD / arrows: move   Q/E: zoom   R: reset"})
+
+(comment
+  (start!)
+  (stop!)
+  (runtime/status)
+  )

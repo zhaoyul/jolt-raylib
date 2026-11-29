@@ -26,7 +26,14 @@
   (is (= 24 (ffi/field-offset sut/render-texture-layout [:depth :id])))
   (is (= 16 (ffi/field-offset sut/texture-layout :format)))
   (is (= 20 (ffi/field-offset sut/camera2d-layout :zoom)))
-  (is (= 16 (ffi/field-offset sut/wave-layout :data))))
+  (is (= 16 (ffi/field-offset sut/wave-layout :data)))
+  (is (= 12 (ffi/layout-size sut/vector3-layout)))
+  (is (= 44 (ffi/layout-size sut/camera3d-layout)))
+  (is (= 24 (ffi/layout-size sut/ray-layout)))
+  (is (= 24 (ffi/layout-size sut/bounding-box-layout)))
+  (is (= 32 (ffi/layout-size sut/ray-collision-layout)))
+  (is (= 4 (ffi/field-offset sut/ray-collision-layout :distance)))
+  (is (= 8 (ffi/field-offset sut/ray-collision-layout [:point :x]))))
 
 (deftest abi-flags
   (is (true? (ffi/stack-args-correct?)))

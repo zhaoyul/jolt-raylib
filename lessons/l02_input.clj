@@ -8,7 +8,10 @@
     (l02-input/stop!)
 
   LEFT/RIGHT hold to move, R resets once. All loop plumbing is in
-  `lesson.runtime`; this file only supplies state, update and draw."
+  `lesson.runtime`; this file only supplies state, update and draw.
+
+  Homework: add UP/DOWN; try acceleration instead of constant 320.0;
+  pause with P and `swap!` `:x` from the REPL."
   (:require [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
 

@@ -7,7 +7,10 @@
     (require 'l10-flappy)
     (l10-flappy/start!)     ; future returns immediately
     (l10-flappy/stop!)
-    (l10-flappy/step-world l10-flappy/initial-state 0.016 true 0.5)"
+    (l10-flappy/step-world l10-flappy/initial-state 0.016 true 0.5)
+
+  Homework: shrink the gap as score grows; `reset!` `bird-model` while
+  playing; unit-test `pipe-hit?` with a tiny gap."
   (:require [lesson.gfx :as gfx]
             [lesson.models :as models]
             [lesson.sfx :as sfx]
@@ -113,18 +116,18 @@
 (defonce bird-model (atom :bird-gull))
 
 (defn draw-bird!
-  [y t]
+  [y t v]
   ;; No :color here: the ball keeps its yellow default, the gull uses its own
-  ;; grey/white palette. Adding :color would tint both models identically.
+  ;; grey/white palette. `:v` pitches the bird; `:phase` flaps the wing.
   (models/draw! @bird-model
-                {:x bird-x :y y :phase t :radius bird-r}))
+                {:x bird-x :y y :phase t :radius bird-r :v v}))
 
 (defn draw!
-  [{:keys [y pipes score game-over? t]}]
+  [{:keys [y v pipes score game-over? t]}]
   (rl/clear-background rl/SKYBLUE)
   (doseq [p pipes] (draw-pipe! p))
   (rl/draw-rectangle 0 ground-y 800 (- 450 ground-y) (rl/rgba 145 120 70 255))
-  (draw-bird! y t)
+  (draw-bird! y t v)
   (rl/draw-text (str "score " score) 20 20 28 rl/DARKGRAY)
   (when game-over?
     (gfx/draw-centered! "GAME OVER - press R" 200 30 rl/RED)))

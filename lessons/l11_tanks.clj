@@ -7,7 +7,10 @@
     (require 'l11-tanks)
     (l11-tanks/start!)     ; future returns immediately
     (l11-tanks/stop!)
-    (l11-tanks/step-world l11-tanks/initial-state 0.016 {:dx 1 :dy 0})"
+    (l11-tanks/step-world l11-tanks/initial-state 0.016 {:dx 1 :dy 0})
+
+  Homework: shorten enemy fire cooldown; walls can drop a heal pickup;
+  pause and `swap!` `[:player :x]` from the REPL."
   (:require [lesson.gfx :as gfx]
             [lesson.models :as models]
             [lesson.sfx :as sfx]

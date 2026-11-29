@@ -28,12 +28,25 @@
     (let [y (+ oy (* r cell))]
       (rl/draw-line ox y (+ ox (* cols cell)) y rl/GRAY))))
 
-(defn draw-cells!
+ (defn draw-cells!
   "Fill every [col row] in `cells`, with a one-pixel inset."
   [cells cell ox oy color]
   (doseq [[c r] cells]
     (let [{:keys [x y w h]} (cell-rect c r cell ox oy)]
       (rl/draw-rectangle (inc x) (inc y) (- w 2) (- h 2) color))))
+
+(defn draw-rounded-cell!
+  "One grid cell via DrawRectangleRounded (by-value Rectangle). `roundness`
+   is 0..1. Used by L08 (snake head) and L09 (falling piece) so those game
+   lessons still touch FFI after the logic has gone pure."
+  [col row cell ox oy roundness color]
+  (let [{:keys [x y w h]} (cell-rect col row cell ox oy)]
+    (ffi/with-layout [r rl/rectangle-layout]
+      (ffi/write-field r rl/rectangle-layout :x (float (inc x)))
+      (ffi/write-field r rl/rectangle-layout :y (float (inc y)))
+      (ffi/write-field r rl/rectangle-layout :width (float (- w 2)))
+      (ffi/write-field r rl/rectangle-layout :height (float (- h 2)))
+      (rl/draw-rectangle-rounded r (float roundness) 6 color))))
 
 (defn point-on-ray
   "Pure: the end of a ray from [x y], `len` pixels at `angle` degrees.
@@ -42,6 +55,15 @@
   (let [rad (/ (* (double angle) Math/PI) 180.0)]
     [(+ (double x) (* (double len) (Math/cos rad)))
      (+ (double y) (* (double len) (Math/sin rad)))]))
+
+(defn fill-circle!
+  "Filled circle with a float centre (DrawCircleV). Small features stay round
+   instead of snapping to integer pixels."
+  [x y r color]
+  (ffi/with-layout [p rl/vector2-layout]
+    (ffi/write-field p rl/vector2-layout :x (float x))
+    (ffi/write-field p rl/vector2-layout :y (float y))
+    (rl/draw-circle-v p (float r) color)))
 
 (defn draw-triangle!
   "Filled triangle from three plain [x y] points. The Vector2 structs stay in

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate file links embedded in README.org.
+"""Validate file links embedded in README.org and HACKING.org.
 
 Supported targets:
 
@@ -21,12 +21,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.org"
+DOCS = [ROOT / "README.org", ROOT / "HACKING.org"]
 LINK_RE = re.compile(r"\[\[file:([^\]]+)\]\[([^\]]*)\]\]")
 
 
-def main() -> int:
-    text = README.read_text()
+def check(doc: Path) -> tuple[int, int, int, list[str]]:
+    text = doc.read_text()
     links = LINK_RE.findall(text)
     problems: list[str] = []
     numeric = 0
@@ -36,7 +36,7 @@ def main() -> int:
         path_str, sep, anchor = target.partition("::")
         path = ROOT / path_str
         if not path.exists():
-            problems.append(f"missing file: {path_str}")
+            problems.append(f"{doc.name}: missing file: {path_str}")
             continue
         if not sep or not anchor:
             continue
@@ -45,14 +45,25 @@ def main() -> int:
             numeric += 1
             n = int(anchor)
             if not 1 <= n <= len(content.splitlines()):
-                problems.append(f"line out of range: {target}")
+                problems.append(f"{doc.name}: line out of range: {target}")
             continue
         searched += 1
         if anchor not in content:
-            problems.append(f"anchor not found: {target}")
+            problems.append(f"{doc.name}: anchor not found: {target}")
 
-    print(f"README.org: {len(links)} file links ({numeric} line, {searched} search, "
+    print(f"{doc.name}: {len(links)} file links ({numeric} line, {searched} search, "
           f"{len(links) - numeric - searched} plain)")
+    return len(links), numeric, searched, problems
+
+
+def main() -> int:
+    problems: list[str] = []
+    for doc in DOCS:
+        if not doc.exists():
+            problems.append(f"missing doc: {doc.name}")
+            continue
+        _n, _num, _searched, extra = check(doc)
+        problems.extend(extra)
     if problems:
         print(f"problems: {len(problems)}")
         for problem in problems:

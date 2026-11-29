@@ -12,7 +12,12 @@
    show the current pick. L10 and L11 expose the same choice as plain atoms:
 
      (reset! l10-flappy/bird-model :bird-ball)
-     (reset! l11-tanks/tank-model :tank-simple)"
+     (reset! l11-tanks/tank-model :tank-simple)
+
+   Appendix to L10/L11, not a 3D lesson (that is L18).
+
+   Homework: add `:bird-kite` or `:tank-box` in `lesson.models` and
+   select it here; drive gull wings from a key instead of four phases."
   (:require [lesson.models :as models]
             [lesson.runtime :as runtime]
             [raylib.ffi :as rl]))

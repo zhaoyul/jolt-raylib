@@ -4,12 +4,12 @@
      jolt -m l18-models3d
      (require 'l18-models3d) (l18-models3d/start!) (l18-models3d/stop!)
 
-   Nine scenes cover the models/core 3D demos that do not need mesh files:
-   rotating primitives, geometric shapes, wire boxes, orthographic projection,
-   free/orbital Camera3D modes, billboards, grid picking and a voxel landscape.
-   One Camera3D storage pointer is owned by :setup; raylib's UpdateCamera can
-   mutate it in place, and the drawing functions keep the struct plumbing out
-   of the scene bodies."
+   Gallery of 3D primitives (not the L12 2D skins). Featured scene: free
+   camera (`5`) — Camera3D lives in `:setup` storage, UpdateCamera mutates
+   it in place. Pause freezes the camera because `:update` is skipped.
+
+   Homework: R resets the free camera; add another centre to `pick-cubes`
+   and confirm the ray highlights it."
   (:require [jolt.ffi :as ffi]
             [lesson.draw :as draw]
             [lesson.gfx :as gfx]
@@ -171,23 +171,67 @@
     (rl/draw-text "DrawBillboard: texture faces Camera3D automatically"
                   20 50 18 rl/DARKGRAY)))
 
-(defn- ground-cell
-  "Pure: approximate screen -> ground-cell mapping for the picking scene."
-  [[mx my]]
-  [(m/clamp (int (+ 10.0 (/ (- mx 400.0) 40.0))) 0 19)
-   (m/clamp (int (+ 10.0 (/ (- my 300.0) 40.0))) 0 19)])
+(def pick-cubes
+  "Unit cubes the picking ray tests. Add another centre as homework."
+  [[0.0 0.5 0.0]
+   [3.0 0.5 0.0]
+   [-3.0 0.5 2.0]
+   [1.0 0.5 -3.0]
+   [4.0 1.5 2.0]])
+
+(defn closest-hit
+  "Pure: nearest {:hit? true :distance n} in `hits`, or nil."
+  [hits]
+  (when-let [ok (seq (filter :hit? hits))]
+    (apply min-key :distance ok)))
+
+(defn- write-bbox!
+  [box [cx cy cz] r]
+  (ffi/write-field box rl/bounding-box-layout [:min :x] (float (- cx r)))
+  (ffi/write-field box rl/bounding-box-layout [:min :y] (float (- cy r)))
+  (ffi/write-field box rl/bounding-box-layout [:min :z] (float (- cz r)))
+  (ffi/write-field box rl/bounding-box-layout [:max :x] (float (+ cx r)))
+  (ffi/write-field box rl/bounding-box-layout [:max :y] (float (+ cy r)))
+  (ffi/write-field box rl/bounding-box-layout [:max :z] (float (+ cz r)))
+  box)
+
+(defn- ray-hits
+  "GetRayCollisionBox against every pick-cube. Needs a live GL window."
+  [ray]
+  (ffi/with-layout [hit rl/ray-collision-layout]
+    (ffi/with-layout [box rl/bounding-box-layout]
+      (mapv (fn [[i center]]
+              (write-bbox! box center 0.5)
+              (rl/get-ray-collision-box hit ray box)
+              {:i i
+               :center center
+               :hit? (pos? (long (ffi/read-field hit rl/ray-collision-layout :hit)))
+               :distance (ffi/read-field hit rl/ray-collision-layout :distance)})
+            (map-indexed vector pick-cubes)))))
 
 (defn draw-picking!
   [{:keys [t]}]
   (let [cam (static-camera! t rl/CAMERA-PERSPECTIVE)
-        [gx gz] (ground-cell (gfx/mouse-pos))]
+        {:keys [x y]} (gfx/mouse-pos)
+        picked (ffi/with-layout [mouse rl/vector2-layout]
+                 (ffi/write-field mouse rl/vector2-layout :x (float x))
+                 (ffi/write-field mouse rl/vector2-layout :y (float y))
+                 (ffi/with-layout [ray rl/ray-layout]
+                   (rl/get-screen-to-world-ray ray mouse cam)
+                   (closest-hit (ray-hits ray))))]
     (in-3d! cam
             (fn []
               (rl/draw-grid 20 1.0 rl/GRAY)
-              (draw/draw-cube! [(- gx 10.0) 0.5 (- gz 10.0)] 0.9 1.0 0.9 rl/RED)))
-    (rl/draw-text (str "picked cell " gx "," gz
-                       "   (projection is a teaching approximation)")
-                  20 50 18 rl/DARKGRAY)))
+              (doseq [[i center] (map-indexed vector pick-cubes)]
+                (let [hot? (and picked (= i (:i picked)))]
+                  (draw/draw-cube! center 1.0 1.0 1.0 (if hot? rl/RED rl/SKYBLUE))
+                  (draw/draw-cube-wires! center 1.04 1.04 1.04 rl/DARKBLUE)))))
+    (rl/draw-text (str "GetScreenToWorldRay + GetRayCollisionBox   "
+                       (if picked
+                         (str "cube #" (:i picked) "  d=" (:distance picked))
+                         "no hit")
+                       "   mouse " (int x) "," (int y))
+                  20 50 16 rl/DARKGRAY)))
 
 (defn- voxel-height
   "Pure: a small height field from deterministic value noise."
@@ -235,7 +279,7 @@
    :background rl/RAYWHITE
    :setup setup!
    :teardown teardown!
-   :footer "1-9: scene   [ ]: cycle   F: fullscreen   P: pause (camera freezes)"})
+   :footer "1-9: scene   [ ]: cycle   (pause freezes camera)"})
 
 (comment
   (start!)

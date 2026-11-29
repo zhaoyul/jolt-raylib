@@ -4,11 +4,12 @@
      jolt -m l13-input
      (require 'l13-input) (l13-input/start!) (l13-input/stop!)
 
-   Nine scenes cover the core examples that do not need 3D or shaders: key
-   state vs key events, mouse buttons/wheel, gamepad, gestures, monitor info,
-   random sequences, delta time and scissor clipping. 1..9 switch scenes,
-   [ / ] cycle, P pauses so (swap! rt/state ...) can edit any scene's :params,
-   and F uses the shared fullscreen canvas."
+   Gallery, not a numbered sequel to L01-L11. Featured scene: key events
+   (`2`) — GetKeyPressed / GetCharPressed are queues you drain each frame,
+   unlike L02's IsKeyDown. 1..9 switch scenes, [ / ] cycle.
+
+   Homework: add TAB to the held-key grid; record wheel deltas in the
+   mouse scene's `:params`."
   (:require [lesson.draw :as draw]
             [lesson.gfx :as gfx]
             [lesson.runtime :as rt]
@@ -274,7 +275,7 @@
 (showcase/defshowcase :l13
   {:title "Jolt + raylib - L13 input & window showcase"
    :background rl/DARKGRAY
-   :footer "1-9: scene   [ ]: cycle   R: reseed(random scene)   P: pause"})
+   :footer "1-9: scene   [ ]: cycle   R: reseed(random scene)"})
 
 (comment
   (start!)

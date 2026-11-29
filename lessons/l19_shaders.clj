@@ -4,12 +4,13 @@
      jolt -m l19-shaders
      (require 'l19-shaders) (l19-shaders/start!) (l19-shaders/stop!)
 
-   Nine fragment shaders from the upstream shaders examples: custom uniforms,
-   grayscale, palette switching, texture waves, Julia/Mandelbrot sets,
-   vignette, rounded rectangles and CRT scanlines. Shaders are compiled from
-   strings in :setup, uniforms are set through typed pointers, and :teardown
-   unloads every program. Edit a GLSL string in lesson.shader, reload that
-   file, and the running window picks up the change on the next frame."
+   Gallery of fragment shaders. Featured scene: julia set (`5`) —
+   LoadShaderFromMemory + GetShaderLocation + SetShaderValue. Edit a GLSL
+   string in `lesson.shader`, reload, next frame shows it (stop!/start!
+   if uniform locations changed).
+
+   Homework: retint julia or change iterations; add an `:amount` uniform
+   to grayscale."
   (:require [lesson.draw :as draw]
             [lesson.gfx :as gfx]
             [lesson.math :as m]
@@ -230,7 +231,7 @@
    :background rl/DARKGRAY
    :setup setup!
    :teardown teardown!
-   :footer "1-9: scene   [ ]: cycle   Q/E: uniform   P: pause (uniforms freeze)"})
+   :footer "1-9: scene   [ ]: cycle   Q/E: uniform   (pause freezes uniforms)"})
 
 (comment
   (start!)

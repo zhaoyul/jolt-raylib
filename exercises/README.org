@@ -1,0 +1,17 @@
+* 作业骨架
+
+每课的作业写在两处, 这里不重复抄一遍:
+
+- 对应 =lessons/lNN_*.clj= 的 ns docstring (英文, 对着代码改);
+- [[file:../README.org][README.org]] 每课末尾的「作业」小节 (中文).
+
+本目录 *不在* =deps.edn= 的 ~:paths~ 里, 避免和正课抢命名空间. 做题时用:
+
+#+begin_src clojure
+(load-file "exercises/l02_accel.clj")
+(exercises.l02-accel/move {:x 0.0 :vx 0.0} 0.016 1)
+#+end_src
+
+先让函数在 REPL 里对几个数字成立, 再贴回课文件的 ~update-state!~. 主线 L01-L11 每课至少留了一道可以单测的题; 图鉴课直接改 ~:params~ / 场景函数.
+
+示例骨架: [[file:l02_accel.clj][l02_accel.clj]] (L02 加速度).

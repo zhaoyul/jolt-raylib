@@ -7,8 +7,11 @@
     (l03-game/start!)     ; future returns immediately
     (l03-game/stop!)
 
-  Catch the ball with the blue paddle. All loop plumbing is in
-  `lesson.runtime`; this file only supplies state, update and draw."
+  Catch the ball with the blue paddle. Centering uses `rl/measure-text`
+  directly in `draw!`. All loop plumbing is in `lesson.runtime`.
+
+  Homework: GAME OVER after 3 misses; change ball colour on wall bounce;
+  add two more `colliding?` cases in the comment block."
   (:require [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))
 
@@ -99,7 +102,10 @@
   [{:keys [player-x ball-x ball-y score misses]}]
   (rl/draw-rectangle (int player-x) paddle-y paddle-w paddle-h rl/BLUE)
   (rl/draw-circle (int ball-x) (int ball-y) (float ball-r) rl/RED)
-  (runtime/draw-centered-text! "L03 - Catch the Ball" 26 24 rl/DARKGRAY)
+  (let [title "L03 - Catch the Ball"
+        size 24
+        x (int (/ (- window-width (rl/measure-text title size)) 2))]
+    (rl/draw-text title x 26 size rl/DARKGRAY))
   (rl/draw-text (str "score: " score "    misses: " misses)
                 20 20 20 rl/DARKGRAY))
 
@@ -112,4 +118,6 @@
 
 (comment
   (lesson.runtime/start! :l03)
-  (lesson.runtime/stop!))
+  (lesson.runtime/stop!)
+  (lesson.runtime/status)
+  )

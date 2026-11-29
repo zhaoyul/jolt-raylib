@@ -24,7 +24,8 @@
 
    Number keys 1..9, 0, - and = pick up to 12 scenes; [ and ] step through
    them. F still toggles fullscreen and P still pauses, because the spec goes
-   through runtime."
+   through runtime. The header's second line lists the current `:params`
+   so you can see which knobs `(sc/params! assoc ...)` will change."
   (:require [lesson.runtime :as rt]
             [raylib.ffi :as rl]))
 
@@ -93,20 +94,47 @@
   [scenes state dt]
   (step scenes state dt rl/is-key-pressed))
 
+(defn param-preview
+  "Pure: short printable form of one param value for the HUD."
+  [v]
+  (cond
+    (nil? v) "nil"
+    (or (boolean? v) (keyword? v) (number? v)) (str v)
+    (string? v) (if (> (count v) 12) (str (subs v 0 9) "...") v)
+    (map? v) "{...}"
+    (coll? v) (str "[" (count v) "]")
+    :else "?"))
+
+(defn format-params
+  "Pure: one-line HUD for the current scene's `:params`. Collections are
+   summarised so a particle buffer cannot flood the bar."
+  [params]
+  (if (or (nil? params) (empty? params))
+    "params: (none)   (sc/params! assoc :k v)"
+    (let [parts (map (fn [[k v]]
+                       (str (name k) "=" (param-preview v)))
+                     (sort-by (comp name key) params))
+          line (str "params: " (apply str (interpose "  " parts))
+                    "   (sc/params! assoc :k v)")]
+      (if (> (count line) 96)
+        (str (subs line 0 93) "...")
+        line))))
+
 (defn- draw-header!
-  "A compact scene picker. Runtime adds the shared footer below it."
+  "Scene picker plus the current `:params` line. Runtime adds the footer."
   [scenes state]
   (let [width (rl/get-screen-width)
         current (:scene state 0)]
-    (rl/draw-rectangle 0 0 width 34 (rl/rgba 8 12 18 205))
+    (rl/draw-rectangle 0 0 width 48 (rl/rgba 8 12 18 205))
     (dotimes [i (min 9 (count scenes))]
       (let [label (str (inc i) " " (:name (nth scenes i) "scene"))
             x (+ 12 (* i 88))]
-        (rl/draw-text label x 10 14
+        (rl/draw-text label x 8 14
                       (if (= i current) rl/YELLOW rl/LIGHTGRAY))))
     (rl/draw-text (str (inc current) "/" (count scenes)
                        (when (> (count scenes) 9) "  0/-/= for 10-12"))
-                  (- width 210) 10 13 rl/WHITE)))
+                  (- width 210) 8 13 rl/WHITE)
+    (rl/draw-text (format-params (:params state)) 12 28 12 rl/GRAY)))
 
 (defn render!
   "Draw the active scene, then the picker on top."
@@ -197,7 +225,7 @@
                  :initial-state (initial-state ~scenes-expr)
                  :update (fn [s# dt#] (step! ~scenes-expr s# dt#))
                  :draw (fn [s#] (render! ~scenes-expr s#))
-                 :footer "1-9: scene   [ ]: cycle   F: fullscreen   P: pause"}
+                 :footer "1-9: scene   [ ]: cycle"}
                 ~options))
        (defn start! [] (rt/start! ~id))
        (defn stop! [] (rt/stop!))

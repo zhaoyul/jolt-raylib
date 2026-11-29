@@ -1,10 +1,11 @@
 (ns raylib.ffi
-  "A tiny, hand-written jolt.ffi binding to the parts of raylib 6.0 we use in
-  the first lessons. No JVM, no C shim: every var below is a typed call to the
-  real libraylib, loaded via :jolt/native in deps.edn.
+  "Hand-written jolt.ffi bindings to the raylib 6.0 C ABI used by the lessons.
+  No JVM, no C shim: every var below is a typed call to libraylib, loaded via
+  :jolt/native in deps.edn.
 
-  Keep this file close to raylib.h: the binding signatures mirror C exactly.
-  Ergonomic helpers (and more functions) get added as the lessons progress."
+  Keep this file close to raylib.h: signatures mirror C. Ergonomic wrappers
+  belong in lesson.*, not here. To add a function, copy a nearby defcfn,
+  then run scripts/check-ffi.py (see README intern section)."
   (:require [jolt.ffi :as ffi]))
 
 ;; ---------------------------------------------------------------------------
@@ -176,10 +177,9 @@
 ;;   typedef struct Texture { unsigned int id; int width; int height;
 ;;                            int mipmaps; int format; } Texture2D;   ; 20 bytes
 ;;
-;; LoadTextureFromImage returns that struct by value. We avoid a 20-byte
-;; aggregate return by uploading pixels with rlgl's scalar rlLoadTexture and
-;; building the descriptor ourselves. DrawTextureRec does take three structs
-;; by value (texture, source rectangle, position), which Jolt handles.
+;; LoadTexture returns Texture2D by value (20 bytes); dest pointer is Jolt's
+;; first argument. Procedural pixels still go through rlgl's scalar
+;; rlLoadTexture so L05 does not need a file.
 ;; ---------------------------------------------------------------------------
 
 (def texture-layout
@@ -197,6 +197,12 @@
 (ffi/defcfn rl-load-texture "rlLoadTexture" [:pointer :int :int :int :int] :uint)
 ;; UnloadTexture(id) is just rlUnloadTexture(id) in raylib 6.0, so use the scalar.
 (ffi/defcfn rl-unload-texture "rlUnloadTexture" [:uint] :void)
+(ffi/defcfn load-texture "LoadTexture" [:string]
+  [:by-value [:struct [[:id :uint] [:width :int] [:height :int]
+                       [:mipmaps :int] [:format :int]]]])
+(ffi/defcfn unload-texture "UnloadTexture"
+  [[:by-value [:struct [[:id :uint] [:width :int] [:height :int]
+                        [:mipmaps :int] [:format :int]]]]] :void)
 
 (ffi/defcfn draw-texture-rec "DrawTextureRec"
   [[:by-value [:struct [[:id :uint] [:width :int] [:height :int]
@@ -735,6 +741,30 @@
                         [:projection :int]]]]] :void)
 (ffi/defcfn end-mode-3d "EndMode3D" [] :void)
 (ffi/defcfn update-camera "UpdateCamera" [:pointer :int] :void)
+
+(def ray-layout
+  (ffi/layout [:struct [[:position [:struct [[:x :float] [:y :float] [:z :float]]]]
+                        [:direction [:struct [[:x :float] [:y :float] [:z :float]]]]]]))
+(def bounding-box-layout
+  (ffi/layout [:struct [[:min [:struct [[:x :float] [:y :float] [:z :float]]]]
+                        [:max [:struct [[:x :float] [:y :float] [:z :float]]]]]]))
+;; C `bool hit` is 1 byte + 3 pad; first word stored as :uint so :distance
+;; stays 4-byte aligned. Non-zero means the ray hit.
+(def ray-collision-layout
+  (ffi/layout [:struct [[:hit :uint]
+                        [:distance :float]
+                        [:point [:struct [[:x :float] [:y :float] [:z :float]]]]
+                        [:normal [:struct [[:x :float] [:y :float] [:z :float]]]]]]))
+
+(ffi/defcfn get-screen-to-world-ray "GetScreenToWorldRay"
+  [[:by-value [:struct [[:x :float] [:y :float]]]]
+   [:by-value [:struct [[:position [:struct [[:x :float] [:y :float] [:z :float]]]] [:target [:struct [[:x :float] [:y :float] [:z :float]]]] [:up [:struct [[:x :float] [:y :float] [:z :float]]]] [:fovy :float] [:projection :int]]]]]
+  [:by-value [:struct [[:position [:struct [[:x :float] [:y :float] [:z :float]]]] [:direction [:struct [[:x :float] [:y :float] [:z :float]]]]]]])
+(ffi/defcfn get-ray-collision-box "GetRayCollisionBox"
+  [[:by-value [:struct [[:position [:struct [[:x :float] [:y :float] [:z :float]]]] [:direction [:struct [[:x :float] [:y :float] [:z :float]]]]]]]
+   [:by-value [:struct [[:min [:struct [[:x :float] [:y :float] [:z :float]]]] [:max [:struct [[:x :float] [:y :float] [:z :float]]]]]]]]
+  [:by-value [:struct [[:hit :uint] [:distance :float] [:point [:struct [[:x :float] [:y :float] [:z :float]]]] [:normal [:struct [[:x :float] [:y :float] [:z :float]]]]]]])
+
 (ffi/defcfn draw-cube "DrawCube"
   [[:by-value [:struct [[:x :float] [:y :float] [:z :float]]]]
    :float :float :float :uint] :void)

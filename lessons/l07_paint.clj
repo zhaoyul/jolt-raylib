@@ -8,8 +8,11 @@
     (l07-paint/stop!)
 
   Drag the left mouse button to paint, wheel to resize the brush, 1..6 to pick
-  a color, C to clear, F for fullscreen, S to save paint.png. This lesson adds
-  mouse / window topics and tests the pure stroke model in the REPL."
+  a color, C to clear, F for fullscreen, S to save paint.png. Each stroke
+  stores a packed `:color` (not the palette index).
+
+  Homework: Z undoes the last stroke; right-click erases nearby strokes;
+  check `append-stroke` in the REPL returns `:color`."
   (:require [jolt.ffi :as ffi]
             [lesson.gfx :as gfx]
             [raylib.ffi :as rl]
@@ -65,14 +68,14 @@
 (defn draw!
   [{:keys [strokes size color]}]
   (rl/clear-background rl/WHITE)
-  (doseq [{:keys [x1 y1 x2 y2 size segment-color]} strokes]
+  (doseq [{:keys [x1 y1 x2 y2 size] stroke-color :color} strokes]
     (ffi/with-layout [a rl/vector2-layout]
       (ffi/with-layout [b rl/vector2-layout]
         (ffi/write-field a rl/vector2-layout :x (float x1))
         (ffi/write-field a rl/vector2-layout :y (float y1))
         (ffi/write-field b rl/vector2-layout :x (float x2))
         (ffi/write-field b rl/vector2-layout :y (float y2))
-        (rl/draw-line-ex a b (float size) (long segment-color)))))
+        (rl/draw-line-ex a b (float size) (long stroke-color)))))
   (let [m (gfx/mouse-pos)]
     (rl/draw-circle-lines (int (:x m)) (int (:y m)) (float size)
                           (nth palette color)))

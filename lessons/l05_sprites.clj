@@ -9,7 +9,11 @@
 
   LEFT/RIGHT walk the little creature. Its 4 frames live in one 128x32 RGBA
   texture built in memory, no image file. The runtime's :setup / :teardown
-  hooks own the GPU texture, so stop! always releases it."
+  hooks own the GPU texture, so stop! always releases it.
+
+  Homework: recolor `pixel-rgba`; mirror the sprite when walking left;
+  inspect `(take 16 (sprite-bytes))`. Reload needs stop!/start! because
+  the texture is uploaded in `:setup`."
   (:require [jolt.ffi :as ffi]
             [raylib.ffi :as rl]
             [lesson.runtime :as runtime]))

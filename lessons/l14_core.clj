@@ -4,10 +4,12 @@
      jolt -m l14-core
      (require 'l14-core) (l14-core/start!) (l14-core/stop!)
 
-   Where L13 looked at input, this lab looks at the frame itself: delta time,
-   target FPS, render-to-texture, blend modes, the shared letterbox, Camera2D,
-   key events, window flags and screenshots. The render texture is created in
-   the spec's :setup hook and released in :teardown, so stop! / ESC are safe."
+   Gallery of the frame itself. Featured scene: delta time (`1`) — the same
+   dt rule as L02, visualized at different target FPS. The mini render
+   texture is created in `:setup` and released in `:teardown`.
+
+   Homework: give the delta scene a REPL-editable `:params` colour; take
+   a screenshot from scene 9."
   (:require [jolt.ffi :as ffi]
             [lesson.draw :as draw]
             [lesson.gfx :as gfx]
@@ -282,7 +284,7 @@
    :background rl/RAYWHITE
    :setup setup-mini!
    :teardown teardown-mini!
-   :footer "1-9: scene   [ ]: cycle   Q/W/E/T: blend   S: screenshot   P: pause"})
+   :footer "1-9: scene   [ ]: cycle   Q/W/E/T: blend   S: screenshot"})
 
 (comment
   (start!)
