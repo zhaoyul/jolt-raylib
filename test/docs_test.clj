@@ -1,7 +1,7 @@
 (ns docs-test
   "README.org and HACKING.org use Org file links with literal search anchors
-   so jumps survive code movement. Keep those links honest without a Python
-   dependency."
+   so jumps survive code movement. Keep those links honest without loading
+   the game runtime."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]))

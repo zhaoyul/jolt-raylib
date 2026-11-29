@@ -5,7 +5,7 @@
 
   Keep this file close to raylib.h: signatures mirror C. Ergonomic wrappers
   belong in lesson.*, not here. To add a function, copy a nearby defcfn,
-  then run scripts/check-ffi.py (see README intern section)."
+  then run `bb scripts/check_ffi.bb` (see README intern section)."
   (:require [jolt.ffi :as ffi]))
 
 ;; ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 学习路径、每课作业和 REPL 最小用法在 [[file:README.org][README.org]]。这份文件写骨架、FFI 约定、覆盖报告、测试和发布。
 
-代码与 docstring 是英文, 方便对照 =raylib.h=; 指南是中文。
+代码与 docstring 是英文, 方便对照 =raylib.h=; 指南是中文。项目维护脚本统一用 Babashka (`bb`), 只依赖 Babashka 自带库; 运行课程本身不需要 bb.
 
 ** 目录结构
 
@@ -32,9 +32,9 @@ jolt-raylib/
 ├── native/libraylib.a     # jolt build 静态链进可执行文件
 ├── dist/jolt-raylib       # 发布产物 (构建生成)
 ├── vendor/raylib-6.0/     # 上游源码/示例 (重建用, 可删)
-├── scripts/gen-demos.py   # 从 vendor 示例目录重生成 lesson.demos
-├── scripts/check-ffi.py   # 校验绑定名称与标量签名是否仍匹配 raylib.h
-├── scripts/check-readme-links.py # 校验 README / HACKING 的 file: 链接
+├── scripts/gen_demos.bb   # Babashka: 从 vendor 示例目录重生成 lesson.demos
+├── scripts/check_ffi.bb   # Babashka: 校验绑定名称与标量签名是否仍匹配 raylib.h
+├── scripts/check_readme_links.bb # Babashka: 校验 README / HACKING 的 file: 链接
 ├── scripts/build-raylib.sh
 ├── scripts/cc-raylib      # 给 jolt build 补 raylib 的系统依赖
 └── scripts/build-game.sh  # 一条命令出可执行文件 (ENTRY= 可换课)
@@ -68,7 +68,7 @@ Emacs 31 已经有 ~clojure-ts-mode~, CIDER, paredit, corfu, vertico, 外部工�
 1. *先起 Jolt 的 nREPL* (在项目根目录): 运行 ~jolt nrepl-server~ (默认 7888, 并写 =.nrepl-port=). 不要用 ~cider-jack-in~, 它会启动 JVM Clojure, 然后报找不到 ~jolt/ffi~.
 2. Emacs 里 ~M-x cider-connect -> localhost:7888~ (或 ~cider-connect-clj~, 让它自动读 =.nrepl-port=).
 3. ~C-c C-k~ 加载当前文件, ~C-c C-c~ 求值当前顶层 form; 重新求值的函数下次调用即生效, 不用重启进程.
-4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test~.
+4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test scripts~.
 5. 需要跳转定义/重命名/格式化时, 可在 Clojure buffer 里 ~M-x eglot~ (用系统 ~clojure-lsp~); REPL 求值仍走 CIDER.
 
 其它编辑器一样: 先 ~jolt nrepl-server~, 再让客户端连 =.nrepl-port=. 不要 jack-in 出 JVM.
@@ -206,7 +206,7 @@ L13-L20 共用同一个场景注册表 ([[file:src/lesson/showcase.clj::(defmacr
 ;;                :text [8 16] :textures [10 32]}}
 #+end_src
 
-~[ported total]~ 表示"该类别有多少个上游示例被某个场景点名". 场景按诚实程度分三级: ~:full~ 是真实机制移植, ~:representative~ (默认) 用程序化素材展示同一效果, ~:sketch~ 只画外观. ~:fidelity~ 按场景计数, ~:ported-fidelity~ 按每个上游示例的最佳场景计数; 需要外部音乐/字体/模型/贴图文件的示例仍只进索引. 上游示例树变了就重跑 ~python3 scripts/gen-demos.py~.
+~[ported total]~ 表示"该类别有多少个上游示例被某个场景点名". 场景按诚实程度分三级: ~:full~ 是真实机制移植, ~:representative~ (默认) 用程序化素材展示同一效果, ~:sketch~ 只画外观. ~:fidelity~ 按场景计数, ~:ported-fidelity~ 按每个上游示例的最佳场景计数; 需要外部音乐/字体/模型/贴图文件的示例仍只进索引. 上游示例树变了就重跑 ~bb scripts/gen_demos.bb~.
 
 这是绑定覆盖指标, 不是学习进度. 主线学完 L01-L11 就算学完; 图鉴按需查阅.
 
@@ -215,7 +215,7 @@ L13-L20 共用同一个场景注册表 ([[file:src/lesson/showcase.clj::(defmacr
 #+begin_src bash
 jolt -M:test
 # -> Ran 67 tests containing 1200 assertions. 0 failures, 0 errors.
-clj-kondo --lint src lessons test
+clj-kondo --lint src lessons test scripts
 # -> errors: 0, warnings: 0
 #+end_src
 
@@ -240,11 +240,11 @@ clj-kondo --lint src lessons test
 另外两个脚本负责守住 FFI 和文档, 都不需要窗口或音频设备:
 
 #+begin_src bash
-python3 scripts/check-ffi.py           # 名称 + 标量签名 vs raylib.h
-python3 scripts/check-readme-links.py  # file: 链接 + 字面锚点
+bb scripts/check_ffi.bb           # 名称 + 标量签名 vs raylib.h
+bb scripts/check_readme_links.bb  # file: 链接 + 字面锚点
 #+end_src
 
-~check-ffi.py~ 跳过按值结构体/callback 这类 Jolt 签名故意不同于 C 拼写的绑定, 标量绑定会逐项检查 arity 与类型; 结构体布局仍由 ~raylib.ffi-test~ 在加载时验证.
+~check_ffi.bb~ 跳过按值结构体/callback 这类 Jolt 签名故意不同于 C 拼写的绑定, 标量绑定会逐项检查 arity 与类型; 结构体布局仍由 ~raylib.ffi-test~ 在加载时验证.
 
 调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试要先 ~(require 'l01-window ... 'l20-audio)~ 把课注册进 ~rt/specs~ (否则 ~start!~ 会报 ~Unknown lesson id~), 然后依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
 
@@ -257,11 +257,11 @@ python3 scripts/check-readme-links.py  # file: 链接 + 字面锚点
 3. ~(runtime/deflesson :l21 { ... })~; ~:update~ / ~:draw~ 保持纯逻辑 + 绘图分离.
 4. 把 ~[:l21 'l21-xxx]~ 加进 [[file:test/lesson/registration_test.clj::(def lesson-pairs][test/lesson/registration_test.clj]] 的 ~lesson-pairs~.
 5. 纯函数写进 =test/=, 不要开窗口. README 加一节说明 + 作业.
-6. ~jolt -M:test~ 和 ~clj-kondo --lint src lessons test~.
+6. ~jolt -M:test~ 和 ~clj-kondo --lint src lessons test scripts~.
 
 图鉴课用 ~showcase/defshowcase~, 每个场景一张 map (~:name~ / ~:source~ / ~:params~ / ~:draw~), ~:source~ 必须能在 [[file:src/lesson/demos.clj::(def demos][lesson.demos]] 里 join 到. 加完跑 ~(catalog/report!)~ 看 ~:unknown~ 是否为空.
 
-加绑定: 对照 =vendor/raylib-6.0/src/raylib.h=, 在 [[file:src/raylib/ffi.clj::(ffi/defcfn draw-rectangle "DrawRectangle"][ffi.clj]] 抄一条邻近的 ~defcfn~, ~Color~ 写 ~:uint~, ~float~ 参数记得 ~(float ...)~. 然后 ~python3 scripts/check-ffi.py~. 不要把 keyword 包装塞进这个文件. 逐步例子见 README 的「实习：加一条 defcfn」.
+加绑定: 对照 =vendor/raylib-6.0/src/raylib.h=, 在 [[file:src/raylib/ffi.clj::(ffi/defcfn draw-rectangle "DrawRectangle"][ffi.clj]] 抄一条邻近的 ~defcfn~, ~Color~ 写 ~:uint~, ~float~ 参数记得 ~(float ...)~. 然后 ~bb scripts/check_ffi.bb~. 不要把 keyword 包装塞进这个文件. 逐步例子见 README 的「实习：加一条 defcfn」.
 
 ** 发布可执行文件
 

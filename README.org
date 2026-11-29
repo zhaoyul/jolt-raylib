@@ -471,7 +471,7 @@ RLAPI void DrawPixel(int posX, int posY, Color color);
 (ffi/defcfn draw-pixel "DrawPixel" [:int :int :uint] :void)
 #+end_src
 
-3. ~python3 scripts/check-ffi.py~ 应仍通过 (它按 =raylib.h= 核对名称和标量签名).
+3. ~bb scripts/check_ffi.bb~ 应仍通过 (它按 =raylib.h= 核对名称和标量签名).
 4. 在 L01 的 ~draw!~ 里 ~(rl/draw-pixel 400 225 rl/RED)~, REPL ~:reload~ 后 ~start!~.
 5. 不要把 keyword 包装塞进 ~defcfn~ 文件; 想写 ~(draw-pixel! {:x 400 :y 225})~ 就放在课文件或 ~lesson.gfx~.
 
@@ -481,8 +481,8 @@ RLAPI void DrawPixel(int posX, int posY, Color color);
 
 #+begin_src bash
 jolt -M:test
-python3 scripts/check-ffi.py
-python3 scripts/check-readme-links.py
+bb scripts/check_ffi.bb
+bb scripts/check_readme_links.bb
 #+end_src
 
 测试、发布二进制、覆盖报告、故障排查: [[file:HACKING.org][HACKING.org]].

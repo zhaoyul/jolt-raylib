@@ -3,7 +3,7 @@
    example directories. Pure data: the showcases declare which upstream example
    each scene ports, and `lesson.catalog/coverage` joins the two.
 
-   Regenerate with `python3 scripts/gen-demos.py`.")
+   Regenerate with `bb scripts/gen_demos.bb`.")
 
 (def upstream
   "The vendored raylib 6.0 example tree under vendor/raylib-6.0/examples/.")
