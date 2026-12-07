@@ -28,6 +28,7 @@
   P freezes `update` but not `draw`, so REPL edits to `state` show up on the
   next frame; press P to resume."
   (:require [jolt.ffi :as ffi]
+            [jolt.host :as host]
             [lesson.viewport :as viewport]
             [raylib.ffi :as rl]))
 
@@ -270,10 +271,8 @@
         (draw-virtual-frame! cfg s)))
     (rl/end-drawing)))
 
-(defn start!
-  "Start lesson `id` on a real OS thread (FFI pins fibers, not fibers).
-   Returns the future immediately; never deref it from the REPL. Repeated
-   calls while running are a no-op."
+(defn- prepare-session!
+  "Validate `id` and atomically claim the single running game session."
   [id]
   (when-not (contains? @specs id)
     (throw (ex-info "Unknown lesson id" {:id id :known (keys @specs)})))
@@ -281,52 +280,73 @@
     (reset! last-error nil)
     (reset! render-target nil)
     (reset! paused? false)
-    (let [{:keys [title width height fps setup teardown]} (spec id)
-          opened? (atom false)
-          resource (atom ::no-resource)]
-      (reset! current-id id)
-      (reset! state (:initial-state (spec id)))
-      (let [t (future
-                (try
-                  (rl/init-window width height title)
-                  ;; raylib silently refuses to open a window when there is no
-                  ;; X11 display (e.g. an nREPL started without DISPLAY). Fail
-                  ;; loudly instead of exiting the loop on frame one.
-                  (when-not (rl/is-window-ready)
-                    (throw (ex-info "raylib could not open a window"
-                                    {:lesson id :display (System/getenv "DISPLAY")})))
-                  (reset! opened? true)
-                  (rl/set-target-fps fps)
-                  ;; GPU resources need a live window; release them before it closes.
-                  (setup-render-target! width height)
-                  (reset! resource (setup))
-                  ;; ESC / close button ends the loop too, not just stop!.
-                   ;; A broken frame must not silently close the window:
-                   ;; record it, keep drawing and show it on the canvas.
-                   (while (and @running? (not (rl/window-should-close)))
-                     (try
-                       (frame! (spec id))
-                       (catch Throwable t
-                         (let [message (or (.getMessage t) (str t))]
-                           (when-not (= message (:error (status)))
-                             (reset! last-error t)
-                             (println "Lesson frame error:" message))))))
-                  (catch Throwable t
-                    (reset! last-error t)
-                    (println "Lesson runtime error:" t))
-                  (finally
-                    (teardown-render-target!)
-                    (when-not (= ::no-resource @resource)
-                      (try (teardown @resource) (catch Throwable _ nil)))
-                    (when @opened?
-                      (try (rl/close-window) (catch Throwable _ nil)))
-                    (reset! running? false)
-                    (reset! paused? false))))]
-        (reset! game-thread t)
-        t))))
+    (reset! current-id id)
+    (reset! state (:initial-state (spec id)))
+    true))
+
+(defn- run-loop!
+  "Open the raylib window, run the frame loop until stopped or closed, and
+   tear down GPU resources before closing. Must run on the OS main thread on
+   macOS (Cocoa/GLFW)."
+  [id]
+  (let [{:keys [title width height fps setup teardown]} (spec id)
+        opened? (atom false)
+        resource (atom ::no-resource)]
+    (try
+      (rl/init-window width height title)
+      ;; raylib silently refuses to open a window when there is no
+      ;; X11 display (e.g. an nREPL started without DISPLAY). Fail
+      ;; loudly instead of exiting the loop on frame one.
+      (when-not (rl/is-window-ready)
+        (throw (ex-info "raylib could not open a window"
+                        {:lesson id :display (System/getenv "DISPLAY")})))
+      (reset! opened? true)
+      (rl/set-target-fps fps)
+      ;; GPU resources need a live window; release them before it closes.
+      (setup-render-target! width height)
+      (reset! resource (setup))
+      ;; ESC / close button ends the loop too, not just stop!.
+      ;; A broken frame must not silently close the window:
+      ;; record it, keep drawing and show it on the canvas.
+      (while (and @running? (not (rl/window-should-close)))
+        (try
+          (frame! (spec id))
+          (catch Throwable t
+            (let [message (or (.getMessage t) (str t))]
+              (when-not (= message (:error (status)))
+                (reset! last-error t)
+                (println "Lesson frame error:" message))))))
+      (catch Throwable t
+        (reset! last-error t)
+        (println "Lesson runtime error:" t))
+      (finally
+        (teardown-render-target!)
+        (when-not (= ::no-resource @resource)
+          (try (teardown @resource) (catch Throwable _ nil)))
+        (when @opened?
+          (try (rl/close-window) (catch Throwable _ nil)))
+        (reset! running? false)
+        (reset! paused? false)))))
+
+(defn start!
+  "Start lesson `id` asynchronously on the OS main thread via
+   `jolt.host/call-on-main-thread-async` (which `jolt nrepl-server` pumps on
+   thread 0) and return a promise immediately. Never deref the returned handle
+   from the REPL; use `stop!`."
+  [id]
+  (when (prepare-session! id)
+    (let [done (promise)]
+      (reset! game-thread done)
+      (host/call-on-main-thread-async
+       (fn []
+         (try
+           (run-loop! id)
+           (finally
+             (deliver done :stopped)))))
+      done)))
 
 (defn stop!
-  "Ask the loop to finish, join its thread, and leave a clean state."
+  "Ask the loop to finish, join its thread/handle, and leave a clean state."
   []
   (reset! running? false)
   (reset! paused? false)
@@ -338,11 +358,14 @@
   :stopped)
 
 (defn run-lesson!
-  "CLI entry: start, block until the window closes, then exit."
+  "CLI entry: run the lesson loop directly on the calling (main) thread until
+   the window closes, then exit."
   [id]
-  (start! id)
-  @(deref game-thread)
-  (shutdown-agents))
+  (when (prepare-session! id)
+    (try
+      (run-loop! id)
+      (finally
+        (shutdown-agents)))))
 
 (defmacro deflesson
   "Register a lesson spec and generate `start!`, `stop!` and `-main` in the
