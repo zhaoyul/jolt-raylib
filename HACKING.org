@@ -2,7 +2,7 @@
 
 学习路径、每课作业和 REPL 最小用法在 [[file:README.org][README.org]]。这份文件写骨架、FFI 约定、覆盖报告、测试和发布。
 
-代码与 docstring 是英文, 方便对照 =raylib.h=; 指南是中文。项目维护脚本统一用 Babashka (`bb`), 只依赖 Babashka 自带库; 运行课程本身不需要 bb.
+代码与 docstring 是英文, 方便对照 =raylib.h=; 指南是中文。项目维护脚本统一用 Babashka (~bb~), 只依赖 Babashka 自带库; 运行课程本身不需要 bb.
 
 ** 目录结构
 
@@ -40,7 +40,7 @@ jolt-raylib/
 └── scripts/build-game.sh  # 一条命令出可执行文件 (ENTRY= 可换课)
 #+end_example
 
-源码入口: [[file:src/raylib/ffi.clj::(ns raylib.ffi][ffi 绑定]] · [[file:src/lesson/viewport.clj::(defn compute][viewport]] · [[file:src/lesson/gfx.clj::(defn cell-rect][gfx]] · [[file:src/lesson/models.clj::(def models][models]] · [[file:src/lesson/sfx.clj::(defn tone-samples][sfx]] · [[file:src/lesson/runtime.clj::(defn- frame!][runtime ~frame!~]] · [[file:src/lesson/runtime.clj::(defn inspect][rt/inspect]] · [[file:src/lesson/showcase.clj::(defmacro defshowcase][showcase]] · [[file:src/lesson/showcase.clj::(defn help!][sc/help!]] · [[file:src/lesson/draw.clj::(defmacro with-v2][draw 宏]] · [[file:src/lesson/math.clj::(defn clamp][math]] · [[file:src/lesson/texture.clj::(defn load-rgba!][texture]] · [[file:src/lesson/shader.clj::(def vertex-source][shader]] · [[file:src/lesson/spectrum.clj::(defn fft-magnitudes][spectrum]] · [[file:src/lesson/demos.clj::(def demos][demos]] · [[file:src/lesson/catalog.clj::(defn report!][catalog/report!]] · [[file:test/test_runner.clj::(ns test-runner][test runner]].
+源码入口: [[file:src/raylib/ffi.clj::(ns raylib.ffi][ffi 绑定]] · [[file:src/lesson/viewport.clj::(defn compute][viewport]] · [[file:src/lesson/gfx.clj::(defn cell-rect][gfx]] · [[file:src/lesson/models.clj::(def models][models]] · [[file:src/lesson/sfx.clj::(defn tone-samples][sfx]] · [[file:src/lesson/runtime.clj::(defn- frame!][runtime frame!]] · [[file:src/lesson/runtime.clj::(defn inspect][rt/inspect]] · [[file:src/lesson/showcase.clj::(defmacro defshowcase][showcase]] · [[file:src/lesson/showcase.clj::(defn help!][sc/help!]] · [[file:src/lesson/draw.clj::(defmacro with-v2][draw 宏]] · [[file:src/lesson/math.clj::(defn clamp][math]] · [[file:src/lesson/texture.clj::(defn load-rgba!][texture]] · [[file:src/lesson/shader.clj::(def vertex-source][shader]] · [[file:src/lesson/spectrum.clj::(defn fft-magnitudes][spectrum]] · [[file:src/lesson/demos.clj::(def demos][demos]] · [[file:src/lesson/catalog.clj::(defn report!][catalog/report!]] · [[file:test/test_runner.clj::(ns test-runner][test runner]].
 
 重建 raylib (同时产出 =.so= 和 =.a=):
 
