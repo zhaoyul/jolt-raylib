@@ -25,7 +25,7 @@ jolt -m l01-window
 
 源码: [[file:lessons/l01_window.clj::(defn raw-loop!][lessons/l01_window.clj]]. 会弹出一个 800x450 的窗口, 画矩形, 圆和文字; 按 ESC 或点关闭按钮退出.
 
-这一课的 ~-main~ 跑的是手写 [[file:lessons/l01_window.clj::(defn raw-loop!][~raw-loop!~]]: ~InitWindow~ → 每帧 ~BeginDrawing~ / 绘制 / ~EndDrawing~ → ~CloseWindow~. 从 L02 起, 同样的循环收进 [[file:src/lesson/runtime.clj::(defmacro deflesson][lesson.runtime]], 课文件只填 ~:update~ / ~:draw~.
+这一课的 ~-main~ 跑的是手写 [[file:lessons/l01_window.clj::(defn raw-loop!][raw-loop!]]: ~InitWindow~ → 每帧 ~BeginDrawing~ / 绘制 / ~EndDrawing~ → ~CloseWindow~. 从 L02 起, 同样的循环收进 [[file:src/lesson/runtime.clj::(defmacro deflesson][lesson.runtime]], 课文件只填 ~:update~ / ~:draw~.
 
 REPL (推荐; 先在项目根目录起 ~jolt nrepl-server~, 再让编辑器连 =.nrepl-port=. 不要 ~cider-jack-in~, 那会启动 JVM):
 
@@ -40,41 +40,41 @@ REPL (推荐; 先在项目根目录起 ~jolt nrepl-server~, 再让编辑器连 =
 
 ** 怎么读
 
-| 段 | 课 | 读法 |
-|----+----+------|
-| 主线 | L01-L11 | 按顺序. 每课一个能玩的东西, 附带一个 FFI 点 |
-| 附录 | L12 | L10/L11 的 2D 矢量模型画廊, 可跳过 |
-| 图鉴 | L13-L20 | 按主题查阅. 每模块九个场景, 正文只精读一场 |
-| 实习 | 加一条 ~defcfn~ | 主线任意时刻可做, 建议 L01 作业之后 |
+| 段   | 课            | 读法                                       |
+|------+---------------+--------------------------------------------|
+| 主线 | L01-L11       | 按顺序. 每课一个能玩的东西, 附带一个 FFI 点 |
+| 附录 | L12           | L10/L11 的 2D 矢量模型画廊, 可跳过         |
+| 图鉴 | L13-L20       | 按主题查阅. 每模块九个场景, 正文只精读一场  |
+| 实习 | 加一条 ~defcfn~ | 主线任意时刻可做, 建议 L01 作业之后         |
 
 每课作业写在课文件的 ns docstring 里, 也抄在下面. 改完用 ~(require '... :reload)~; 纯函数作业可以直接在 REPL 里测, 不必开窗.
 
 ** 课程表
 
-| Lesson | 类型 | Content | 这一课的 FFI / 设计点 |
-|--------+------+---------+------------------------|
-| [[file:lessons/l01_window.clj::(rt/deflesson :l01][L01]] | 主线 | 窗口, 帧循环, 矩形/圆/文字 | ~defcfn~, ~:string~ / ~:int~ / ~:float~ / ~:uint~, Color 打包成 uint |
-| [[file:lessons/l02_input.clj::(runtime/deflesson :l02][L02]] | 主线 | 键盘 + ~get-frame-time~ 匀速移动 | ~is-key-down~ vs ~is-key-pressed~, ~:float~ 返回值 |
-| [[file:lessons/l03_game.clj::(runtime/deflesson :l03][L03]] | 主线 | 接球, 碰撞, 计分 | ~measure-text~ 居中, 纯函数 ~colliding?~ |
-| [[file:lessons/l04_camera.clj::(runtime/deflesson :l04][L04]] | 主线 | ~Camera2D~ 滚动世界 | ~ffi/layout~, ~[:by-value ...]~, 嵌套字段路径 |
-| [[file:lessons/l05_sprites.clj::(runtime/deflesson :l05][L05]] | 主线 | 纹理/精灵图, 帧动画 | arena, ~rlLoadTexture~ 标量 id, ~:setup~ / ~:teardown~ |
-| [[file:lessons/l06_sound.clj::(runtime/deflesson :l06][L06]] | 主线 | 声音 + 接宝石 | 结构体返回值, ~ffi/callback :collect-safe~ |
-| [[file:lessons/l07_paint.clj::(runtime/deflesson :l07][L07]] | 主线 | 鼠标画板 | ~GetMousePosition~ 结构体返回, ~DrawLineEx~ |
-| [[file:lessons/l08_snake.clj::(runtime/deflesson :l08][L08]] | 主线 | 贪吃蛇 | 纯网格状态机, 可注入 rng, 可单测 |
-| [[file:lessons/l09_tetris.clj::(runtime/deflesson :l09][L09]] | 主线 | 俄罗斯方块 | 7-bag, 旋转/踢墙, 消行 |
-| [[file:lessons/l10_flappy.clj::(runtime/deflesson :l10][L10]] | 主线 | Flappy Bird | 重力/冲量, 可替换鸟模型 |
-| [[file:lessons/l11_tanks.clj::(runtime/deflesson :l11][L11]] | 主线 | 坦克大战 | 网格墙, 子弹, 简单 AI |
-| [[file:lessons/l12_models.clj::(runtime/deflesson :l12][L12]] | 附录 | 2D 模型画廊 | 查表分发, 不是 3D (3D 在 L18) |
-| [[file:lessons/l13_input.clj::(def scenes][L13]] | 图鉴 | 输入/窗口, 九场 | 精读 key events |
-| [[file:lessons/l14_core.clj::(def scenes][L14]] | 图鉴 | 帧/窗口, 九场 | 精读 delta time |
-| [[file:lessons/l15_text.clj::(def scenes][L15]] | 图鉴 | 文本, 九场 | 精读 input box |
-| [[file:lessons/l16_textures.clj::(def scenes][L16]] | 图鉴 | 图像/纹理, 九场 | 精读 LoadTexture (filters/wrap) |
-| [[file:lessons/l17_shapes.clj::(def scenes][L17]] | 图鉴 | 2D shapes, 九场 | 精读 particles |
-| [[file:lessons/l18_models3d.clj::(def scenes][L18]] | 图鉴 | 3D 图元, 九场 | 精读 free camera; picking 用真射线 |
-| [[file:lessons/l19_shaders.clj::(def scenes][L19]] | 图鉴 | 着色器, 九场 | 精读 julia set |
-| [[file:lessons/l20_audio.clj::(def scenes][L20]] | 图鉴 | 音频, 九场 | 精读 envelope (~:full~) |
+| Lesson | 类型 | Content                        | 这一课的 FFI / 设计点                                      |
+|--------+------+--------------------------------+------------------------------------------------------------|
+| [[file:lessons/l01_window.clj::(rt/deflesson :l01][L01]]    | 主线 | 窗口, 帧循环, 矩形/圆/文字     | ~defcfn~, ~:string~ / ~:int~ / ~:float~ / ~:uint~, Color 打包成 uint |
+| [[file:lessons/l02_input.clj::(runtime/deflesson :l02][L02]]    | 主线 | 键盘 + ~get-frame-time~ 匀速移动 | ~is-key-down~ vs ~is-key-pressed~, ~:float~ 返回值               |
+| [[file:lessons/l03_game.clj::(runtime/deflesson :l03][L03]]    | 主线 | 接球, 碰撞, 计分               | ~measure-text~ 居中, 纯函数 ~colliding?~                       |
+| [[file:lessons/l04_camera.clj::(runtime/deflesson :l04][L04]]    | 主线 | ~Camera2D~ 滚动世界              | ~ffi/layout~, ~[:by-value ...]~, 嵌套字段路径                  |
+| [[file:lessons/l05_sprites.clj::(runtime/deflesson :l05][L05]]    | 主线 | 纹理/精灵图, 帧动画            | arena, ~rlLoadTexture~ 标量 id, ~:setup~ / ~:teardown~           |
+| [[file:lessons/l06_sound.clj::(runtime/deflesson :l06][L06]]    | 主线 | 声音 + 接宝石                  | 结构体返回值, ~ffi/callback :collect-safe~                   |
+| [[file:lessons/l07_paint.clj::(runtime/deflesson :l07][L07]]    | 主线 | 鼠标画板                       | ~GetMousePosition~ 结构体返回, ~DrawLineEx~                    |
+| [[file:lessons/l08_snake.clj::(runtime/deflesson :l08][L08]]    | 主线 | 贪吃蛇                         | 纯网格状态机, 可注入 rng, 可单测                           |
+| [[file:lessons/l09_tetris.clj::(runtime/deflesson :l09][L09]]    | 主线 | 俄罗斯方块                     | 7-bag, 旋转/踢墙, 消行                                     |
+| [[file:lessons/l10_flappy.clj::(runtime/deflesson :l10][L10]]    | 主线 | Flappy Bird                    | 重力/冲量, 可替换鸟模型                                    |
+| [[file:lessons/l11_tanks.clj::(runtime/deflesson :l11][L11]]    | 主线 | 坦克大战                       | 网格墙, 子弹, 简单 AI                                      |
+| [[file:lessons/l12_models.clj::(runtime/deflesson :l12][L12]]    | 附录 | 2D 模型画廊                    | 查表分发, 不是 3D (3D 在 L18)                              |
+| [[file:lessons/l13_input.clj::(def scenes][L13]]    | 图鉴 | 输入/窗口, 九场                | 精读 key events                                            |
+| [[file:lessons/l14_core.clj::(def scenes][L14]]    | 图鉴 | 帧/窗口, 九场                  | 精读 delta time                                            |
+| [[file:lessons/l15_text.clj::(def scenes][L15]]    | 图鉴 | 文本, 九场                     | 精读 input box                                             |
+| [[file:lessons/l16_textures.clj::(def scenes][L16]]    | 图鉴 | 图像/纹理, 九场                | 精读 LoadTexture (filters/wrap)                            |
+| [[file:lessons/l17_shapes.clj::(def scenes][L17]]    | 图鉴 | 2D shapes, 九场                | 精读 particles                                             |
+| [[file:lessons/l18_models3d.clj::(def scenes][L18]]    | 图鉴 | 3D 图元, 九场                  | 精读 free camera; picking 用真射线                         |
+| [[file:lessons/l19_shaders.clj::(def scenes][L19]]    | 图鉴 | 着色器, 九场                   | 精读 julia set                                             |
+| [[file:lessons/l20_audio.clj::(def scenes][L20]]    | 图鉴 | 音频, 九场                     | 精读 envelope (~:full~)                                      |
 
-L13-L20 数字键 ~1~..~9~ 选场景, ~[~ / ~]~ 前后切换, ~F~ 全屏和 ~P~ 暂停由骨架处理. 选场 / 改参: [[file:HACKING.org::** showcase][HACKING · showcase]].
+L13-L20 数字键 ~1..9~ 选场景, ~[~ / ~]~ 前后切换, ~F~ 全屏和 ~P~ 暂停由骨架处理. 选场 / 改参: [[file:HACKING.org::** showcase][HACKING · showcase]].
 
 ** 第一课: 窗口与帧循环
 
