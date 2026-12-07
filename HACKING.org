@@ -246,7 +246,7 @@ bb scripts/check_readme_links.bb  # file: 链接 + 字面锚点
 
 ~check_ffi.bb~ 跳过按值结构体/callback 这类 Jolt 签名故意不同于 C 拼写的绑定, 标量绑定会逐项检查 arity 与类型; 结构体布局仍由 ~raylib.ffi-test~ 在加载时验证.
 
-调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试要先 ~(require 'l01-window ... 'l20-audio)~ 把课注册进 ~rt/specs~ (否则 ~start!~ 会报 ~Unknown lesson id~), 然后依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1~..~9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
+调试窗口课时用 ~start!~ / ~stop!~ 加 ~(rt/status)~ 看状态快照, 不要在 REPL 里 deref future. 一轮完整的冒烟测试要先 ~(require 'l01-window ... 'l20-audio)~ 把课注册进 ~rt/specs~ (否则 ~start!~ 会报 ~Unknown lesson id~), 然后依次 ~(rt/start! :l01)~ ... ~(rt/start! :l20)~ 再 ~stop!~, 每课跑 350ms, 检查日志里没有 ~Exception~ 且 ~:running~ 正确翻转; L13-L20 再按 ~1..9~ 走一遍场景, 或用 ~(sc/select! n)~ 直接跳到每个场景.
 
 ** 加一课 / 加一条绑定
 
