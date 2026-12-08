@@ -37,8 +37,8 @@
 (runtime/deflesson :l02
   {:title "Jolt + raylib - lesson 2"
    :initial-state initial-state
-   :update update-state!
-   :draw draw!
+   :update #'update-state!
+   :draw #'draw!
    :footer "LEFT/RIGHT: hold to move   R: reset once"})
 
 (comment
@@ -49,4 +49,23 @@
   (lesson.runtime/pause!)
   (swap! lesson.runtime/state assoc :x 100.0 :resets 42)
   (lesson.runtime/resume!)
+
+  ;; 作业
+  (defn update-state!
+    "One step: read held keys (state), move by dt, clamp to the window.
+   R is an edge-triggered reset: one action per physical press."
+    [s dt]
+    (if (rl/is-key-pressed rl/KEY-R)
+      (assoc initial-state :resets (inc (:resets s)))
+      (let [dir-x (cond (rl/is-key-down rl/KEY-LEFT) -1
+                        (rl/is-key-down rl/KEY-RIGHT) 1
+                        :else 0)
+            dir-y (cond (rl/is-key-down rl/KEY-UP) -1
+                        (rl/is-key-down rl/KEY-DOWN) 1
+                        :else 0)
+            next-x (+ (:x s) (* 320.0 dir-x dt))
+            next-y (+ (:y s) (* 320.0 dir-y dt))]
+        (assoc s
+               :x (max 20.0 (min 720.0 next-x))
+               :y (max 20.0 (min 370.0 next-y))))))
   )
