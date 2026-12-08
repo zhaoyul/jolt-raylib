@@ -136,7 +136,7 @@
         box-h (+ 20 (* (count lines) 28))
         h (min 260 box-h)]
     (rl/draw-text "MeasureTextEx + word wrapping" 20 50 18 rl/DARKGRAY)
-    (rl/draw-rectangle 80 110 640 h rl/rgba 255 255 255 200)
+    (rl/draw-rectangle 80 110 640 h (rl/rgba 255 255 255 200))
     (rl/draw-rectangle-lines 80 110 640 h rl/BLUE)
     (doseq [[i line] (map-indexed vector lines)]
       (rl/draw-text line 100 (+ 125 (* i 28)) 22 rl/DARKGRAY))

@@ -83,7 +83,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Drawing (rshapes, rtext)
 ;; ---------------------------------------------------------------------------
-
+(ffi/defcfn draw-pixel "DrawPixel" [:int :int :uint] :void)
 (ffi/defcfn clear-background "ClearBackground" [:uint] :void)
 (ffi/defcfn draw-rectangle "DrawRectangle" [:int :int :int :int :uint] :void)
 (ffi/defcfn draw-circle "DrawCircle" [:int :int :float :uint] :void)
@@ -602,7 +602,7 @@
    :string
    [:by-value [:struct [[:x :float] [:y :float]]]]
    [:by-value [:struct [[:x :float] [:y :float]]]]
-   :float :float :float :float :uint] :void)
+   :float :float :float :uint] :void)
 (ffi/defcfn measure-text-ex "MeasureTextEx"
   [[:by-value [:struct [[:base-size :int] [:glyph-count :int] [:glyph-padding :int]
                         [:texture [:struct [[:id :uint] [:width :int] [:height :int]

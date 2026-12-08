@@ -58,7 +58,7 @@
            (rl/gen-image-color img 320 180 rl/RAYWHITE)
            (rl/image-draw-rectangle img 20 20 130 140 rl/SKYBLUE)
            (rl/image-draw-circle img 235 70 48 rl/ORANGE)
-           (rl/image-draw-line img 180 160 300 40 4 rl/RED)
+           (rl/image-draw-line img 180 160 300 40 rl/RED)
            (rl/image-draw-text img "ImageDrawText" 165 135 16 rl/DARKGRAY)))
 
    :checker

@@ -224,13 +224,18 @@
       (dotimes [k 12]
         (let [[tick-x tick-y] (m/polar center (* k 30.0) 86.0)]
           (rl/draw-circle (int tick-x) (int tick-y) 3.0 rl/GRAY)))
-      (rl/draw-line (int (first center)) (int (second center))
-                    (int (first hour)) (int (second hour)) 8 rl/DARKGRAY)
-      (rl/draw-line (int (first center)) (int (second center))
-                    (int (first minute)) (int (second minute)) 5 rl/BLUE)
-      (rl/draw-line (int (first center)) (int (second center))
-                    (int (first second)) (int (second second)) 2 rl/RED)))
-  (rl/draw-text "one pure function, three different times" 20 425 16 rl/GRAY))
+      (let [[cx cy] center
+            [hx hy] hour
+            [mx my] minute
+            [sx sy] second]
+        (draw/with-v2 [c [cx cy]]
+          (draw/with-v2 [hh [hx hy]]
+            (rl/draw-line-ex c hh (float 8) rl/DARKGRAY))
+          (draw/with-v2 [mm [mx my]]
+            (rl/draw-line-ex c mm (float 5) rl/BLUE))
+          (draw/with-v2 [ss [sx sy]]
+            (rl/draw-line-ex c ss (float 2) rl/RED))))
+  (rl/draw-text "one pure function, three different times" 20 425 16 rl/GRAY))))
 
 (def scenes
   [{:name "basic shapes" :source "shapes/shapes_basic_shapes"

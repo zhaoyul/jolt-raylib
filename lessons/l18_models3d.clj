@@ -65,7 +65,7 @@
         angle (* t 35.0)]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/LIGHTGRAY)
+              (rl/draw-grid 20 1.0)
               (draw/draw-cube! [0.0 1.0 0.0] 2.0 2.0 2.0 rl/BLUE)
               (draw/draw-cube-wires! [0.0 1.0 0.0] 2.04 2.04 2.04 rl/DARKBLUE)
               ;; Six axis arms make the rotation easy to read.
@@ -81,7 +81,7 @@
   (let [cam (static-camera! t rl/CAMERA-PERSPECTIVE)]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/LIGHTGRAY)
+              (rl/draw-grid 20 1.0)
               (draw/draw-cube! [-4.0 1.0 0.0] 2.0 2.0 2.0 rl/RED)
               (draw/draw-sphere! [0.0 1.0 0.0] 1.2 rl/GREEN)
               (draw/draw-sphere-ex! [0.0 3.4 0.0] 0.8 12 8 rl/YELLOW)
@@ -100,7 +100,7 @@
   (let [cam (static-camera! t rl/CAMERA-PERSPECTIVE)]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/GRAY)
+              (rl/draw-grid 20 1.0)
               (dotimes [i 12]
                 (wire-box (+ -6.0 (* 1.2 i)) (* 2.0 (Math/sin (+ t i))) rl/DARKBLUE))
               (draw/draw-line-3d! [-8.0 0.1 0.0] [8.0 0.1 0.0] rl/RED)))
@@ -112,7 +112,7 @@
   (let [cam (static-camera! t rl/CAMERA-ORTHOGRAPHIC)]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/LIGHTGRAY)
+              (rl/draw-grid 20 1.0)
               (dotimes [i 5]
                 (let [z (- (* i 2.0) 4.0)]
                   (draw/draw-cube! [0.0 1.0 z] 1.4 1.4 1.4
@@ -139,7 +139,7 @@
   (let [cam @camera-storage]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/LIGHTGRAY)
+              (rl/draw-grid 20 1.0)
               (dotimes [i 8]
                 (draw/draw-cube! [(- (* i 2.0) 7.0) 1.0 (Math/sin i)]
                                   1.2 2.0 1.2 (m/rainbow i 8.0)))))
@@ -165,7 +165,7 @@
   (let [cam (static-camera! t rl/CAMERA-PERSPECTIVE)]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/LIGHTGRAY)
+              (rl/draw-grid 20 1.0)
               (when-let [tex @billboard-texture]
                 (draw/draw-billboard! cam tex [0.0 2.0 0.0] 3.0 rl/WHITE))))
     (rl/draw-text "DrawBillboard: texture faces Camera3D automatically"
@@ -221,7 +221,7 @@
                    (closest-hit (ray-hits ray))))]
     (in-3d! cam
             (fn []
-              (rl/draw-grid 20 1.0 rl/GRAY)
+              (rl/draw-grid 20 1.0)
               (doseq [[i center] (map-indexed vector pick-cubes)]
                 (let [hot? (and picked (= i (:i picked)))]
                   (draw/draw-cube! center 1.0 1.0 1.0 (if hot? rl/RED rl/SKYBLUE))

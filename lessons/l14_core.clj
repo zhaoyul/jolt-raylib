@@ -186,8 +186,8 @@
     (ffi/write-field cam rl/camera2d-layout :zoom (float 1.0))
     (rl/begin-mode-2d cam)
     (try
-      (rl/draw-grid 2400 80.0 rl/DARKGRAY)
-      (rl/draw-grid 2400 400.0 rl/GRAY)
+      (rl/draw-grid 2400 80.0)
+      (rl/draw-grid 2400 400.0)
       (rl/draw-rectangle (int (:x params)) (int (:y params)) 60 60 rl/GREEN)
       (dotimes [i 12]
         (rl/draw-circle (int (* i 190)) (int (+ 200 (* 90 (Math/sin (+ t i)))))

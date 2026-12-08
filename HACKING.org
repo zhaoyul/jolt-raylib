@@ -68,7 +68,7 @@ Emacs 31 已经有 ~clojure-ts-mode~, CIDER, paredit, corfu, vertico, 外部工�
 1. *先起 Jolt 的 nREPL* (在项目根目录): 运行 ~jolt nrepl-server~ (默认 7888, 并写 =.nrepl-port=). 不要用 ~cider-jack-in~, 它会启动 JVM Clojure, 然后报找不到 ~jolt/ffi~.
 2. Emacs 里 ~M-x cider-connect -> localhost:7888~ (或 ~cider-connect-clj~, 让它自动读 =.nrepl-port=).
 3. ~C-c C-k~ 加载当前文件, ~C-c C-c~ 求值当前顶层 form; 重新求值的函数下次调用即生效, 不用重启进程.
-4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn= (把 ~jolt.ffi/defcfn~ 当作 ~def~, 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test scripts~.
+4. 静态检查交给 clj-kondo, 本项目配置在 =.clj-kondo/config.edn=: ~jolt.ffi/defcfn~ 由 =.clj-kondo/hooks/jolt_ffi.clj= 的 hook 展开成带形参的 ~defn~ (clojure-lsp 的参数提示和 arity 检查都靠它; ~[:by-value ...]~ 返回类型会展开出首位的 ~out~ 指针参数, 见 [[结构体按值传递]]), 把 ~lesson.draw~ 的 ~with-v2~ / ~with-v3~ / ~with-rect~ / ~with-texture~ / ~with-camera~ 和 ~jolt.ffi/with-layout~ 分别当作 ~let~ / ~with-open~, 并排除了 ~jolt.*~ 命名空间误报): ~clj-kondo --lint src lessons test scripts~. 注意 Jolt 自带的 nREPL 没有 cider-nrepl 的 ~info~ op, 所以 CIDER 的 eldoc (参数提示) 不会工作; 参数提示走 clojure-lsp/eglot。
 5. 需要跳转定义/重命名/格式化时, 可在 Clojure buffer 里 ~M-x eglot~ (用系统 ~clojure-lsp~); REPL 求值仍走 CIDER.
 
 其它编辑器一样: 先 ~jolt nrepl-server~, 再让客户端连 =.nrepl-port=. 不要 jack-in 出 JVM.
