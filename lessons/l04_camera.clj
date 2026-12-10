@@ -61,14 +61,13 @@
   "Fill Camera2D storage at `p` from lesson state. Nested Vector2 fields are
    written with a path, and every C float gets a real Jolt Float."
   [p {:keys [player-x player-y zoom]}]
-  (ffi/write-field p rl/camera2d-layout [:offset :x]
-                   (float (/ (rl/get-screen-width) 2.0)))
-  (ffi/write-field p rl/camera2d-layout [:offset :y]
-                   (float (/ (rl/get-screen-height) 2.0)))
-  (ffi/write-field p rl/camera2d-layout [:target :x] (float (+ player-x 20.0)))
-  (ffi/write-field p rl/camera2d-layout [:target :y] (float (+ player-y 20.0)))
-  (ffi/write-field p rl/camera2d-layout :rotation (float 0.0))
-  (ffi/write-field p rl/camera2d-layout :zoom (float zoom)))
+  (ffi/write p rl/camera2d-layout
+             {:offset {:x (float (/ (rl/get-screen-width) 2.0))
+                       :y (float (/ (rl/get-screen-height) 2.0))}
+              :target {:x (float (+ player-x 20.0))
+                       :y (float (+ player-y 20.0))}
+              :rotation (float 0.0)
+              :zoom (float zoom)}))
 
 (defn draw-world!
   "Everything here is in world coordinates; Camera2D transforms it for us."
